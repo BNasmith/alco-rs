@@ -9,6 +9,7 @@ pub mod golay;
 pub mod golden;
 pub mod icosian;
 pub mod jacobi;
+pub mod jordan;
 pub mod octavian;
 pub mod polynomial;
 pub mod triple;
