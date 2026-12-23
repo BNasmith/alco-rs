@@ -1120,3 +1120,95 @@ fn test_design_pentagon() {
     assert_eq!(d.annihilator().unwrap().evaluate(&Q5::one()), Q5::from_integer(5));
     assert_eq!(d.strength(), None);
 }
+
+// Association-scheme data, checked by identities that do not depend on ALCO.
+
+type Q29d = Quadratic<29>;
+
+/// P Q = Q P = v I; the reduced adjacency matrices multiply by the intersection numbers;
+/// the Krein numbers are nonnegative and satisfy Q_il Q_jl = Σ_k q^k_ij Q_kl.
+fn check_scheme_identities<F: RealField + std::fmt::Debug>(d: &Design<F>) {
+    let v = F::from_integer(d.cardinality().unwrap() as i64);
+    let p = d.first_eigenmatrix().unwrap();
+    let q = d.second_eigenmatrix().unwrap();
+    let n = p.len();
+    let v_identity: Vec<Vec<F>> = (0..n).map(|i| (0..n).map(|j| if i == j { v.clone() } else { F::zero() }).collect()).collect();
+    assert_eq!(linalg::multiply(&p, &q), v_identity);
+    assert_eq!(linalg::multiply(&q, &p), v_identity);
+    let b = d.reduced_adjacency_matrices().unwrap();
+    let pk = d.intersection_numbers().unwrap();
+    for i in 0..n {
+        for j in 0..n {
+            let mut sum = vec![vec![F::zero(); n]; n];
+            for k in 0..n {
+                for r in 0..n {
+                    for c in 0..n {
+                        sum[r][c] = sum[r][c].clone() + pk[k][i][j].clone() * b[k][r][c].clone();
+                    }
+                }
+            }
+            assert_eq!(linalg::multiply(&b[i], &b[j]), sum);
+        }
+    }
+    let krein = d.krein_numbers().unwrap();
+    for i in 0..n {
+        for j in 0..n {
+            for l in 0..n {
+                assert!(krein[l][i][j].sign() != std::cmp::Ordering::Less);
+                let rhs = (0..n).fold(F::zero(), |s, k| s + krein[k][i][j].clone() * q[k][l].clone());
+                assert_eq!(q[i][l].clone() * q[j][l].clone(), rhs);
+            }
+        }
+    }
+}
+
+#[test]
+/// One angle, where ALCO fails: a SIC in CP² (9 points, angle 1/4) and the 27-point tight
+/// 2-design in OP² (angle 4/13). The scheme is the complete graph.
+fn test_scheme_one_angle() {
+    for (rank, degree, angle, v, m1) in [(3, 2, rational(1, 4), 9, 8), (3, 8, rational(4, 13), 27, 26)] {
+        let d = Design::new(rank, degree, vec![angle]).unwrap().with_cardinality(v);
+        assert!(d.is_association_scheme());
+        assert_eq!(d.multiplicities().unwrap(), vec![rational(m1, 1), rational(1, 1)]);
+        assert_eq!(d.valencies().unwrap(), vec![rational(v as i64 - 1, 1), rational(1, 1)]);
+        // The complete graph K_v has eigenvalues v - 1 (once) and -1.
+        assert_eq!(d.first_eigenmatrix().unwrap()[0], vec![rational(-1, 1), rational(v as i64 - 1, 1)]);
+        check_scheme_identities(&d);
+    }
+}
+
+#[test]
+/// Irrational angles, where ALCO fails: 29 points in HP² with angles (13 ± √29)/42 form a
+/// conference graph, whose nontrivial eigenvalues are (-1 ± √29)/2, each with multiplicity 14.
+fn test_scheme_irrational_angles() {
+    let d = Design::new(3, 4, vec![Q29d::from_ints(13, 1, 42), Q29d::from_ints(13, -1, 42)]).unwrap().with_cardinality(29);
+    assert!(d.is_association_scheme());
+    assert_eq!(d.multiplicities().unwrap(), vec![Q29d::from_integer(14), Q29d::from_integer(14), Q29d::one()]);
+    assert_eq!(d.valencies().unwrap(), vec![Q29d::from_integer(14), Q29d::from_integer(14), Q29d::one()]);
+    let p = d.first_eigenmatrix().unwrap();
+    let mut eigenvalues = vec![p[0][0].clone(), p[0][1].clone()];
+    eigenvalues.sort();
+    assert_eq!(eigenvalues, vec![Q29d::from_ints(-1, -1, 2), Q29d::from_ints(-1, 1, 2)]);
+    check_scheme_identities(&d);
+    // The regular icosahedron as six lines of the complex projective line, from the ALCO manual.
+    let d = Design::new(2, 2, vec![rational(0, 1)].into_iter().map(Q5::from_rational)
+        .chain([Q5::from_ints(5, -1, 10), Q5::from_ints(5, 1, 10)]).collect()).unwrap();
+    let v = d.special_bound().unwrap().to_rational().unwrap();
+    let d = d.with_cardinality(v.to_integer().try_into().unwrap());
+    assert!(d.is_association_scheme());
+    check_scheme_identities(&d);
+}
+
+#[test]
+/// Rational schemes from the reference examples satisfy the same identities, for example the
+/// 819-point design in OP² and the 240 roots of E8 on the sphere S^7.
+fn test_scheme_identities_rational() {
+    let a = |x: &[(i64, i64)]| x.iter().map(|&(n, d)| rational(n, d)).collect::<Vec<_>>();
+    for (rank, degree, angles) in [(3, 8, a(&[(0, 1), (1, 4), (1, 2)])), (2, 7, a(&[(0, 1), (1, 4), (1, 2), (3, 4)])), (4, 4, a(&[(1, 9), (1, 3)]))] {
+        let d = Design::new(rank, degree, angles).unwrap();
+        let v = d.special_bound().unwrap().to_integer().try_into().unwrap();
+        let d = d.with_cardinality(v);
+        assert!(d.is_association_scheme());
+        check_scheme_identities(&d);
+    }
+}

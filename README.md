@@ -9,7 +9,7 @@ Tools for algebraic combinatorics in Rust. The crate provides:
 - `golden`: the golden integers Z[φ], and their extensions of degree two.
 - `icosian`: the icosian ring, a maximal order in the quaternion algebra over Q(√5), and vectors of three icosians.
 - `field`: exact fields with big-integer coefficients: the rationals and real quadratic fields Q(√D).
-- `design`: designs given by angle sets, with the special bound, strength and subdegrees.
+- `design`: designs given by angle sets, with the special bound, strength, subdegrees and, for association schemes, intersection numbers, eigenmatrices and Krein numbers.
 - `linalg`: exact linear algebra over any field.
 - `jordan`: simple Euclidean Jordan algebras with the bases used by ALCO, over any exact field.
 - `polynomial` and `jacobi`: polynomials over exact fields, and the Jacobi and zonal polynomials of spheres and projective spaces.
