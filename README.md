@@ -5,6 +5,7 @@ Tools for algebraic combinatorics in Rust. The crate provides:
 - `octavian`: the octavian integers, a maximal order in the octonion algebra whose lattice is a copy of E8.
 - `albert`: the Albert algebra of 3 × 3 Hermitian matrices over the octavian integers.
 - `triple`: vectors of three octavian integers, their reflections, and octonion Leech lattices.
+- `golay`: the binary Golay code and the group M24, in octonion coordinates.
 - `golden`: the golden integers Z[φ], and their extensions of degree two.
 - `icosian`: the icosian ring, a maximal order in the quaternion algebra over Q(√5), and vectors of three icosians.
 - `field`: exact fields with big-integer coefficients: the rationals and real quadratic fields Q(√D).
@@ -60,6 +61,7 @@ assert_eq!(x * x, Icosian::one().scale(Zeta15Real::omega() * Zeta15Real::omega()
 - `inner_product` is N(x + y) - N(x) - N(y), so the inner product of x with itself is 2 N(x).
 - An `Albert` element (d, e, f | D, E, F) has D in row 2, column 3; E in row 3, column 1; and F in row 1, column 2. The conjugates fill the other positions.
 - An `Icosian` stores its four coordinates in a basis of simple roots of H4. This is the basis called `IcosianH4Generators` in ALCO.
+- A `golay` label 8s + j is the coordinate of 1 (for j = 0) or of i_{j-1} in entry s of a vector of three octonions.
 - A `Triple` or `IcosianTriple` is a row vector, and matrices act on the right. The projector of r is r†r / N(r).
 
 The basis is described in B. Nasmith, [*Tight Projective 5-Designs and Exceptional Structures*](https://espace.rmc.ca/jspui/handle/11264/1423) (2023), pp. 89-90.

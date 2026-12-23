@@ -5,6 +5,7 @@ use num_traits::{FromPrimitive, Num};
 
 pub mod albert;
 pub mod field;
+pub mod golay;
 pub mod golden;
 pub mod icosian;
 pub mod octavian;

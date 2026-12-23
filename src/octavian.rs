@@ -2,6 +2,20 @@ use core::ops::{Add, Mul, Neg, Sub};
 use num_traits::{FromPrimitive, Num};
 use std::fmt::Debug;
 
+/// Twice the basis vectors, in the coordinates 1, i_0, i_1, ..., i_6. These are the
+/// vectors of `OctonionE8Basis` in ALCO, which lists the coordinates as
+/// i_1, ..., i_6, i_0, 1.
+const TWICE_BASIS: [[i8; 8]; 8] = [
+    [0, 1, -1, 0, 0, 0, 1, 1],
+    [0, -1, -1, -1, 0, -1, 0, 0],
+    [0, -1, 0, 1, 1, 0, -1, 0],
+    [0, 0, 1, 0, -1, 1, 1, 0],
+    [0, 1, 0, -1, 1, 0, -1, 0],
+    [0, 0, 0, 1, 0, -1, 1, -1],
+    [0, 0, -1, 0, -1, 1, -1, 0],
+    [-1, 0, 1, 0, 0, -1, 0, 1],
+];
+
 /// The octavian integers are defined in Conway and Smith's book, [On Quaternions and Octonions](https://www.routledge.com/On-Quaternions-and-Octonions/Conway-Smith/p/book/9781568811345), and elsewhere.
 #[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
 pub struct Octavian<T>
@@ -86,6 +100,15 @@ where
     /// Reverses the sign of the imaginary component.
     pub fn conjugate(&self) -> Self {
         Octavian::one().scale(self.trace()) - *self
+    }
+
+    /// The octonion coordinates [a, a_0, ..., a_6] of 2x = a + a_0 i_0 + ... + a_6 i_6.
+    pub fn twice_octonion(&self) -> [T; 8] {
+        core::array::from_fn(|c| {
+            (0..8).fold(T::zero(), |sum, k| {
+                sum + self.coefficients[k] * TWICE_BASIS[k][c].into()
+            })
+        })
     }
 
     /// Bimultiplication of octavians: `x.bimultiplication(y)` is B(x)y = xyx.

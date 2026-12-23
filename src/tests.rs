@@ -666,3 +666,226 @@ fn test_rationals_and_display() {
     assert_eq!(Q29::from_ints(1, 0, 3).to_string(), "1/3");
     assert_eq!(Q29::from_ints(1, 0, 3).to_rational(), Some(rational(1, 3)));
 }
+
+/// The order of a permutation group, by the Schreier-Sims method.
+fn group_order(generators: &[[u8; 24]]) -> u64 {
+    type P = [u8; 24];
+    let identity: P = core::array::from_fn(|k| k as u8);
+    // First p, then q.
+    let then = |p: &P, q: &P| -> P { p.map(|k| q[k as usize]) };
+    let inverse = |p: &P| -> P {
+        let mut q = identity;
+        (0..24).for_each(|k| q[p[k] as usize] = k as u8);
+        q
+    };
+    let moved = |p: &P| (0..24).find(|&k| p[k] != k as u8);
+    let (mut strong, mut base): (Vec<P>, Vec<usize>) = (vec![], vec![]);
+    // The generators that fix the first i base points, and for each point in the orbit
+    // of base point i, an element that takes the base point there.
+    let level = |strong: &[P], base: &[usize], i: usize| -> Vec<P> {
+        let fixes = |p: &&P| base[..i].iter().all(|&b| p[b] == b as u8);
+        strong.iter().filter(fixes).copied().collect()
+    };
+    let transversal = |gens: &[P], point: usize| -> [Option<P>; 24] {
+        let mut reach = [None; 24];
+        reach[point] = Some(identity);
+        let mut queue = vec![point];
+        while let Some(x) = queue.pop() {
+            for g in gens {
+                let y = g[x] as usize;
+                if reach[y].is_none() {
+                    reach[y] = Some(then(&reach[x].unwrap(), g));
+                    queue.push(y);
+                }
+            }
+        }
+        reach
+    };
+    for &g in generators {
+        if let Some(k) = moved(&g) {
+            if base.iter().all(|&b| g[b] == b as u8) {
+                base.push(k);
+            }
+            strong.push(g);
+        }
+    }
+    let mut i = base.len();
+    'level: while i > 0 {
+        i -= 1;
+        let gens = level(&strong, &base, i);
+        let reach: Vec<_> = (0..base.len())
+            .map(|j| transversal(&level(&strong, &base, j), base[j]))
+            .collect();
+        for x in 0..24 {
+            let Some(a) = reach[i][x] else { continue };
+            for g in &gens {
+                // A Schreier generator: it fixes base point i. Divide out the levels.
+                let mut h = then(&then(&a, g), &inverse(&reach[i][g[x] as usize].unwrap()));
+                let mut j = 0;
+                while j < base.len() {
+                    let Some(b) = reach[j][h[base[j]] as usize] else { break };
+                    h = then(&h, &inverse(&b));
+                    j += 1;
+                }
+                if h != identity {
+                    if j == base.len() {
+                        base.push(moved(&h).unwrap());
+                    }
+                    strong.push(h);
+                    i = j + 1;
+                    continue 'level;
+                }
+            }
+        }
+    }
+    (0..base.len())
+        .map(|j| transversal(&level(&strong, &base, j), base[j]))
+        .map(|reach| reach.iter().flatten().count() as u64)
+        .product()
+}
+
+#[test]
+/// The code has the size and weights of the Golay code.
+fn golay_code_weights() {
+    let code = golay::golay_code();
+    let distinct: HashSet<_> = code.iter().collect();
+    assert_eq!(4096, distinct.len());
+    for (weight, count) in [(0, 1), (8, 759), (12, 2576), (16, 759), (24, 1)] {
+        let found = code.iter().filter(|w| w.count_ones() == weight).count();
+        assert_eq!(count, found);
+    }
+    assert!(code.iter().all(|&w| golay::is_golay_word(w)));
+    // The accepted words form the dual of the code, of dimension 24 - 12 = 12. The dual
+    // contains the code, so it accepts nothing else. Check some words outside.
+    for a in 0..24 {
+        assert!(!golay::is_golay_word(1 << a));
+    }
+    assert!(!golay::is_golay_word(1 << 24));
+}
+
+#[test]
+/// Any five labels lie in exactly one octad.
+fn octads_form_a_steiner_system() {
+    let octads = golay::octads();
+    for x in &octads {
+        for y in octads.iter().filter(|y| *y != x) {
+            assert!((x & y).count_ones() <= 4);
+        }
+    }
+    // So the 759 · 56 five-element subsets of octads are distinct. They are all of them.
+    assert_eq!(24 * 23 * 22 * 21 * 20 / 120, 759 * 56);
+}
+
+#[test]
+fn m24_generators() {
+    let g = golay::M24_GENERATORS;
+    let octads: HashSet<_> = golay::octads().into_iter().collect();
+    for p in &g {
+        assert!(octads.iter().all(|&w| octads.contains(&golay::permute(p, w))));
+    }
+    // Check the third generator against its description, t ↦ -1/t.
+    for t in 1..7 {
+        let image = (1..7).find(|s| (s * t + 1) % 7 == 0).unwrap();
+        let (from, to) = (golay::label(0, Some(t)), golay::label(0, Some(image)));
+        assert_eq!(to, g[2][from] as usize);
+    }
+    assert_eq!(168, group_order(&g[..3]));
+    assert_eq!(168 * 6, group_order(&g[..5]));
+    assert_eq!(244_823_040, group_order(&g));
+    assert_eq!(244_823_040, group_order(&[g[0], g[3], g[4], g[5]]));
+}
+
+#[test]
+fn leech_lattice_of_the_golay_code() {
+    let vectors = golay::leech_short_vectors();
+    let distinct: HashSet<_> = vectors.iter().collect();
+    assert_eq!(196_560, distinct.len());
+    for v in &vectors {
+        assert!(golay::is_leech_vector(v));
+        assert_eq!(32, v.iter().map(|x| x * x).sum::<i64>());
+    }
+    let mut v = [1; 24];
+    assert!(!golay::is_leech_vector(&v));
+    v[0] = -3;
+    assert!(golay::is_leech_vector(&v));
+}
+
+/// Four times the octonion product, for doubled coordinates in the order 1, i_0, ..., i_6.
+fn raw_product(x: [i64; 8], y: [i64; 8]) -> [i64; 8] {
+    // Move to the order i_0, ..., i_6, 1. The rule is the same for any shift of indices.
+    let turn = |v: [i64; 8]| core::array::from_fn(|k| v[(k + 1) % 8] as i32);
+    let z = standard_product(turn(x), turn(y));
+    core::array::from_fn(|k| z[(k + 7) % 8].into())
+}
+
+#[test]
+fn octonion_coordinates() {
+    let units = Octavian::<i64>::unit_vectors();
+    assert_eq!([2, 0, 0, 0, 0, 0, 0, 0], Octavian::<i64>::one().twice_octonion());
+    for x in units {
+        for y in units.iter().step_by(7) {
+            let doubled = (x * *y).twice_octonion().map(|c| 2 * c);
+            assert_eq!(doubled, raw_product(x.twice_octonion(), y.twice_octonion()));
+        }
+    }
+}
+
+/// Whether (x, y, z), given by doubled coordinates, is in Wilson's Leech lattice.
+fn is_wilson_vector(v: &[i64; 24]) -> bool {
+    // L is spanned by the vectors ±i_r ± i_t, and by (±1 ± i_0 ... ± i_6)/2 with an odd
+    // number of minus signs. In doubled coordinates: all even with sum divisible by 4,
+    // or all odd with sum 2 mod 4.
+    let in_l = |x: &[i64; 8]| {
+        let odd = x[0].rem_euclid(2);
+        x.iter().all(|c| c.rem_euclid(2) == odd)
+            && x.iter().sum::<i64>().rem_euclid(4) == 2 * odd
+    };
+    // x is in Ls exactly when x conj(s) is in 2L, because s conj(s) = 2.
+    let s = [-1, 1, 1, 1, 1, 1, 1, 1];
+    let s_bar = [-1; 8];
+    let in_twice_l = |x: [i64; 8]| x.iter().all(|c| c % 4 == 0) && in_l(&x.map(|c| c / 4));
+    let sum = |terms: &[usize]| -> [i64; 8] {
+        core::array::from_fn(|k| terms.iter().map(|t| v[8 * t + k]).sum())
+    };
+    [[0], [1], [2]].iter().all(|t| in_l(&sum(t)))
+        && [[0, 1], [1, 2], [0, 2]].iter().all(|t| in_twice_l(raw_product(sum(t), s)))
+        && in_twice_l(raw_product(sum(&[0, 1, 2]), s_bar))
+}
+
+/// Conjugates each entry of (x, y, z).
+fn conjugate_entries(v: &[i64; 24]) -> [i64; 24] {
+    core::array::from_fn(|k| if k % 8 == 0 { v[k] } else { -v[k] })
+}
+
+#[test]
+/// Conjugating the entries takes Wilson's lattice to the Leech lattice of the code.
+/// Both are Leech lattices spanned by their short vectors, so one inclusion is enough.
+fn golay_code_of_wilsons_lattice() {
+    let vectors = golay::leech_short_vectors();
+    assert!(vectors.iter().all(|v| is_wilson_vector(&conjugate_entries(v))));
+    // Without the conjugation this fails.
+    assert!(!vectors.iter().all(is_wilson_vector));
+}
+
+#[test]
+/// The octavian lattice Λ(conj(λ), λ) maps onto the same Leech lattice.
+fn golay_coordinates_of_an_octavian_leech_lattice() {
+    let r = golay::golay_lambda::<i64>();
+    assert_eq!([-1, -1, -1, -1, 1, -1, 1, 1], r.twice_octonion());
+    assert_eq!(r * r + r + Octavian::one().scale(2), Octavian::zero());
+    let maps_onto = |r: Octavian<i64>| {
+        // The basis has the right determinant, so it is enough that it maps inside.
+        let basis = Triple::leech_basis(r.conjugate(), r);
+        let coordinates = basis.map(|x| golay::golay_coordinates(&x));
+        for (x, v) in basis.iter().zip(&coordinates) {
+            assert_eq!(8 * x.norm(), v.iter().map(|c| c * c).sum::<i64>());
+        }
+        coordinates.iter().all(golay::is_leech_vector)
+    };
+    assert!(maps_onto(r));
+    // λ matters only mod 2, and only this class works: 8 of the 576 roots.
+    let working: Vec<_> = roots().into_iter().filter(|&r| maps_onto(r)).collect();
+    assert_eq!(8, working.len());
+    let even = |x: Octavian<i64>| x.coefficients.iter().all(|c| c % 2 == 0);
+    assert!(working.iter().all(|&x| even(x - r)));
+}
