@@ -199,3 +199,170 @@ impl<F: RealField> Design<F> {
         solve(&matrix, &rhs)
     }
 }
+
+/// The association-scheme data of a design, following ALCO's conventions.
+///
+/// The relations are numbered 0, ..., s - 1 for the angles in increasing order, and s for the
+/// identity relation (angle 1). The primitive idempotents are numbered E_1, ..., E_s, E_0: the
+/// last one is E_0 = J/v. For k < s, E_k is built from the zonal polynomial Q_k, and E_s is
+/// what remains of the identity. Unlike ALCO, this also works for a single angle and for
+/// irrational angles.
+impl<F: RealField> Design<F> {
+    /// The intersection numbers: `p[k][i][j]` is the number of points z with (x, z) in relation
+    /// i and (z, y) in relation j, for any x, y in relation k. `None` unless the design is an
+    /// association scheme.
+    ///
+    /// For an angle γ, the p^γ_{ab} with a, b angles solve the s² equations
+    /// Σ_{a,b} a^i b^j p^γ_{ab} = v · F_{ij}(γ) - γ^i - γ^j (0 ≤ i, j < s), where
+    /// F_{ij} = Σ_k f_{ik} f_{jk} Q_k is the product x^i x^j averaged over the space, written
+    /// with the connection coefficients f.
+    pub fn intersection_numbers(&self) -> Option<Vec<Vec<Vec<F>>>> {
+        if !self.is_association_scheme() {
+            return None;
+        }
+        let s = self.angles.len();
+        let v = F::from_integer(self.cardinality? as i64);
+        let f = connection_coefficients(s - 1, self.rank, self.degree);
+        let q: Vec<Polynomial<F>> = (0..s).map(|k| q_in::<F>(k, self.rank, self.degree)).collect();
+        // Row (i, j) and column (a, b) of the system: a^i b^j.
+        let mut matrix = Vec::with_capacity(s * s);
+        for i in 0..s {
+            for j in 0..s {
+                let mut row = Vec::with_capacity(s * s);
+                for a in &self.angles {
+                    for b in &self.angles {
+                        row.push(a.pow(i as u32) * b.pow(j as u32));
+                    }
+                }
+                matrix.push(row);
+            }
+        }
+        let mut result = Vec::with_capacity(s + 1);
+        for (k, gamma) in self.angles.iter().enumerate() {
+            let mut rhs = Vec::with_capacity(s * s);
+            for i in 0..s {
+                for j in 0..s {
+                    let convolution = (0..=i.min(j)).fold(F::zero(), |sum, l| {
+                        let c = F::from_rational(f[i][l].clone() * f[j][l].clone());
+                        sum + c * q[l].evaluate(gamma)
+                    });
+                    rhs.push(v.clone() * convolution - gamma.pow(i as u32) - gamma.pow(j as u32));
+                }
+            }
+            let solution = solve(&matrix, &rhs)?;
+            let mut p = vec![vec![F::zero(); s + 1]; s + 1];
+            for a in 0..s {
+                for b in 0..s {
+                    p[a][b] = solution[a * s + b].clone();
+                }
+            }
+            // A point at angle γ from x is reached by one step of relation k and one of the identity.
+            p[k][s] = F::one();
+            p[s][k] = F::one();
+            result.push(p);
+        }
+        // For the identity relation, p^0_{ij} is the valency of i when i = j, and 0 otherwise.
+        let mut identity = vec![vec![F::zero(); s + 1]; s + 1];
+        for (i, n) in self.subdegrees()?.into_iter().enumerate() {
+            identity[i][i] = n;
+        }
+        identity[s][s] = F::one();
+        result.push(identity);
+        Some(result)
+    }
+
+    /// The reduced adjacency matrices B_i, with (B_i)_{jk} = p^k_{ij}. They multiply as the
+    /// adjacency matrices of the scheme do.
+    pub fn reduced_adjacency_matrices(&self) -> Option<Vec<Vec<Vec<F>>>> {
+        let p = self.intersection_numbers()?;
+        let n = p.len();
+        Some((0..n).map(|i| (0..n).map(|j| (0..n).map(|k| p[k][i][j].clone()).collect()).collect()).collect())
+    }
+
+    /// Row j holds the coefficients of the idempotent E_j (in the order E_1, ..., E_s, E_0) in
+    /// the basis of adjacency matrices A_0, ..., A_{s-1}, A_s = I.
+    fn idempotent_coefficients(&self) -> Option<Vec<Vec<F>>> {
+        if !self.is_association_scheme() {
+            return None;
+        }
+        let s = self.angles.len();
+        let v = F::from_integer(self.cardinality? as i64);
+        let mut rows = Vec::with_capacity(s + 1);
+        // E_i = (Σ_a Q_i(a) A_a + Q_i(1) I) / v for 1 ≤ i < s.
+        for i in 1..s {
+            let q = q_in::<F>(i, self.rank, self.degree);
+            let mut row: Vec<F> = self.angles.iter().map(|a| q.evaluate(a) / v.clone()).collect();
+            row.push(q.evaluate(&F::one()) / v.clone());
+            rows.push(row);
+        }
+        // E_0 = J / v, and E_s = I - E_0 - (E_1 + ... + E_{s-1}).
+        let e0 = vec![F::one() / v.clone(); s + 1];
+        let mut es: Vec<F> = (0..=s).map(|i| if i == s { F::one() } else { F::zero() }).collect();
+        for row in rows.iter().chain(std::iter::once(&e0)) {
+            for (x, y) in es.iter_mut().zip(row) {
+                *x = x.clone() - y.clone();
+            }
+        }
+        rows.push(es);
+        rows.push(e0);
+        Some(rows)
+    }
+
+    /// The first eigenmatrix P: `P[i][j]` is the eigenvalue of A_i on the image of E_j.
+    pub fn first_eigenmatrix(&self) -> Option<Vec<Vec<F>>> {
+        // A_i = Σ_j P_ij E_j, so P is the inverse of the coefficient matrix of the E_j.
+        crate::linalg::inverse(&self.idempotent_coefficients()?)
+    }
+
+    /// The second eigenmatrix Q: v E_j = Σ_i Q_ji A_i (rows in the order E_1, ..., E_s, E_0).
+    pub fn second_eigenmatrix(&self) -> Option<Vec<Vec<F>>> {
+        let v = F::from_integer(self.cardinality? as i64);
+        let c = self.idempotent_coefficients()?;
+        Some(c.into_iter().map(|row| row.into_iter().map(|x| x * v.clone()).collect()).collect())
+    }
+
+    /// The ranks of E_1, ..., E_s, E_0: the coefficients of the identity in v E_j.
+    pub fn multiplicities(&self) -> Option<Vec<F>> {
+        let q = self.second_eigenmatrix()?;
+        let s = q.len() - 1;
+        Some(q.into_iter().map(|row| row[s].clone()).collect())
+    }
+
+    /// The valencies of the relations A_0, ..., A_s: their eigenvalues on E_0 = J/v.
+    pub fn valencies(&self) -> Option<Vec<F>> {
+        let p = self.first_eigenmatrix()?;
+        let s = p.len() - 1;
+        Some(p.into_iter().map(|row| row[s].clone()).collect())
+    }
+
+    /// The Krein numbers q^l_{ij}, defined by E_i ∘ E_j = (1/v) Σ_l q^l_{ij} E_l (entrywise
+    /// product), given as `q[l][i][j]` and computed by
+    /// q^l_{ij} = (m_i m_j / v) Σ_r P_ri P_rj P_rl / k_r², with m the multiplicities and k the
+    /// valencies (Bannai, Bannai, Ito and Tanaka, Theorem 2.23).
+    pub fn krein_numbers(&self) -> Option<Vec<Vec<Vec<F>>>> {
+        let p = self.first_eigenmatrix()?;
+        let m = self.multiplicities()?;
+        let k = self.valencies()?;
+        let v = F::from_integer(self.cardinality? as i64);
+        let n = p.len();
+        Some(
+            (0..n)
+                .map(|l| {
+                    (0..n)
+                        .map(|i| {
+                            (0..n)
+                                .map(|j| {
+                                    let sum = (0..n).fold(F::zero(), |acc, r| {
+                                        acc + p[r][i].clone() * p[r][j].clone() * p[r][l].clone()
+                                            / (k[r].clone() * k[r].clone())
+                                    });
+                                    m[i].clone() * m[j].clone() / v.clone() * sum
+                                })
+                                .collect()
+                        })
+                        .collect()
+                })
+                .collect(),
+        )
+    }
+}

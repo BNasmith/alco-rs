@@ -159,6 +159,9 @@ fn check_design<F: ReferenceNumber>(e: &Value) {
             assert_eq!(ours[position], n, "{label}");
         }
     }
+    if e.get("intersection_numbers").is_some() {
+        check_scheme(&design, &reference_angles, e, &label);
+    }
     if let Some(cc) = e.get("connection_coefficients") {
         let s = design.angles().len();
         let expected: Vec<Vec<BigRational>> = cc.as_array().unwrap().iter().map(rationals).collect();
@@ -179,5 +182,63 @@ fn designs_match_alco() {
             53 => check_design::<Quadratic<53>>(e),
             d => panic!("no test field for D = {d}"),
         }
+    }
+}
+
+fn read_matrix<F: ReferenceNumber>(v: &Value) -> Vec<Vec<F>> {
+    v.as_array().unwrap().iter().map(read_list).collect()
+}
+
+/// Compare the association-scheme data with ALCO. ALCO numbers the relations by its own order
+/// of the angles; `relation[r]` is our index for ALCO's relation r (the identity stays last).
+/// Values that ALCO could not compute are null and skipped.
+fn check_scheme<F: ReferenceNumber>(design: &Design<F>, reference_angles: &[F], e: &Value, label: &str) {
+    let s = reference_angles.len();
+    let mut relation: Vec<usize> =
+        reference_angles.iter().map(|a| design.angles().iter().position(|b| b == a).unwrap()).collect();
+    relation.push(s);
+    let p = design.intersection_numbers().expect("an association scheme");
+    let reference_p: Vec<Vec<Vec<F>>> = e["intersection_numbers"].as_array().unwrap().iter().map(read_matrix).collect();
+    for k in 0..=s {
+        for i in 0..=s {
+            for j in 0..=s {
+                assert_eq!(p[relation[k]][relation[i]][relation[j]], reference_p[k][i][j], "{label}: p^{k}_{i}{j}");
+            }
+        }
+    }
+    let b = design.reduced_adjacency_matrices().unwrap();
+    let reference_b: Vec<Vec<Vec<F>>> = e["reduced_adjacency_matrices"].as_array().unwrap().iter().map(read_matrix).collect();
+    for i in 0..=s {
+        for j in 0..=s {
+            for k in 0..=s {
+                assert_eq!(b[relation[i]][relation[j]][relation[k]], reference_b[i][j][k], "{label}: B");
+            }
+        }
+    }
+    // The idempotents E_1, ..., E_s, E_0 do not depend on the order of the angles.
+    if !e["first_eigenmatrix"].is_null() {
+        let pm = design.first_eigenmatrix().unwrap();
+        let qm = design.second_eigenmatrix().unwrap();
+        let reference_pm: Vec<Vec<F>> = read_matrix(&e["first_eigenmatrix"]);
+        let reference_qm: Vec<Vec<F>> = read_matrix(&e["second_eigenmatrix"]);
+        for i in 0..=s {
+            for j in 0..=s {
+                assert_eq!(pm[relation[i]][j], reference_pm[i][j], "{label}: P");
+                assert_eq!(qm[j][relation[i]], reference_qm[j][i], "{label}: Q");
+            }
+        }
+        assert_eq!(design.multiplicities().unwrap(), read_list::<F>(&e["multiplicities"]), "{label}");
+        let valencies = design.valencies().unwrap();
+        for (r, k) in read_list::<F>(&e["valencies"]).into_iter().enumerate() {
+            assert_eq!(valencies[relation[r]], k, "{label}: valencies");
+        }
+        let krein = design.krein_numbers().unwrap();
+        let reference_krein: Vec<Vec<Vec<F>>> = e["krein_numbers"].as_array().unwrap().iter().map(read_matrix).collect();
+        assert_eq!(krein, reference_krein, "{label}: Krein numbers");
+    }
+    let q_polynomials: Vec<Vec<BigRational>> = e["q_polynomials"].as_array().unwrap().iter().map(rationals).collect();
+    for (k, expected) in q_polynomials.iter().enumerate() {
+        let q = q_polynomial(k, 0, design.rank as u32, design.degree as u32);
+        assert_eq!(q.coefficients(), expected.as_slice(), "{label}: Q_{k}");
     }
 }
