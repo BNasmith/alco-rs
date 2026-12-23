@@ -4,12 +4,12 @@ version = "0.1.1"
 edition = "2021"
 authors = ["Benjamin Nasmith <bnasmith@proton.me>"]
 license = "MIT"
-homepage = "https://github.com/BNasmith/alco-rs"
 repository = "https://github.com/BNasmith/alco-rs"
 description = "Tools for algebraic combinatorics in Rust, including the octonion algebra and octavian integer ring."
 readme = "README.md"
 
 [dependencies]
-num = "0.4.3"
 num-traits = "0.2.19"
+
+[dev-dependencies]
 rayon = "1.10.0"
