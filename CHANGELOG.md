@@ -4,6 +4,11 @@ Version numbers follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Added
+- `albert::Albert`: the Albert algebra over the octavian integers, with its trace form, determinant, adjoint, cross product, Jordan product and quadratic map.
+- `triple::Triple`: row vectors of three octavians, their reflections, and bases of octonion Leech lattices.
+- `Scalar`: a name for the conditions on the coordinate type.
+
 ### Changed
 - Removed the unused dependency `num`. `rayon` is now needed only to run the tests.
 
