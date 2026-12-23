@@ -5,6 +5,7 @@ Version numbers follow [Semantic Versioning](https://semver.org/).
 ## Unreleased
 
 ### Added
+- `jordan`: simple Euclidean Jordan algebras with ALCO's bases (spin factors, and Hermitian matrices over R, C, H and O), with products, traces, the Gram matrix, generic minimal polynomials, determinants and adjugates, over any exact field. Tested against ALCO.
 - `polynomial`: polynomials in one variable over an exact field.
 - `jacobi`: Jacobi polynomials and the renormalized polynomials Q_k^ε and R_k^ε of spheres and projective spaces, ported from ALCO and tested against its values in `tests/reference/`.
 - `field`: exact fields with big-integer coefficients. The traits `Field` and `RealField`, implemented for the rationals (`BigRational`) and for real quadratic fields Q(√D) (`Quadratic<D>`), with exact signs, conjugates, norms and traces.

@@ -962,3 +962,94 @@ fn test_r_polynomial() {
     assert_eq!(r, sum);
     assert_eq!(q_polynomial(0, 1, 5, 2), Polynomial::constant(rational(5, 1)));
 }
+
+// Simple Euclidean Jordan algebras with ALCO's bases.
+
+use jordan::JordanAlgebra;
+
+fn jordan_q(rank: usize, degree: usize) -> JordanAlgebra<BigRational> {
+    JordanAlgebra::simple_euclidean(rank, degree).unwrap()
+}
+
+/// A fixed element with small, varied rational coefficients.
+fn sample(n: usize, seed: i64) -> Vec<BigRational> {
+    (0..n).map(|k| rational(((k as i64 * 7 + seed) % 11) - 5, 1 + (k as i64 + seed) % 3)).collect()
+}
+
+#[test]
+/// Dimensions, the identity, traces, and the parameters that are refused.
+fn test_jordan_basics() {
+    for (rank, degree, dim) in [(2, 1, 3), (2, 5, 7), (3, 1, 6), (3, 2, 9), (3, 4, 15), (3, 8, 27), (4, 4, 28)] {
+        let j = jordan_q(rank, degree);
+        assert_eq!(j.dimension(), dim);
+        let x = sample(dim, 3);
+        assert_eq!(j.multiply(&j.one(), &x), x);
+        assert_eq!(j.trace(&j.one()), rational(rank as i64, 1));
+    }
+    assert!(JordanAlgebra::<BigRational>::simple_euclidean(4, 8).is_none());
+    assert!(JordanAlgebra::<BigRational>::simple_euclidean(3, 3).is_none());
+    assert!(JordanAlgebra::<BigRational>::simple_euclidean(1, 1).is_none());
+}
+
+#[test]
+/// The Jordan identity (x² ∘ y) ∘ x = x² ∘ (y ∘ x), commutativity, and x ∘ x^# = det(x) · 1.
+fn test_jordan_identities() {
+    for (rank, degree) in [(2, 3), (3, 2), (3, 4), (3, 8), (4, 2)] {
+        let j = jordan_q(rank, degree);
+        let n = j.dimension();
+        let (x, y) = (sample(n, 1), sample(n, 5));
+        let x2 = j.multiply(&x, &x);
+        assert_eq!(j.multiply(&x, &y), j.multiply(&y, &x));
+        assert_eq!(j.multiply(&j.multiply(&x2, &y), &x), j.multiply(&x2, &j.multiply(&y, &x)));
+        let det = j.determinant(&x);
+        let expected: Vec<BigRational> = j.one().into_iter().map(|a| a * det.clone()).collect();
+        assert_eq!(j.multiply(&x, &j.adjugate(&x)), expected);
+        // Cayley–Hamilton: the generic minimal polynomial vanishes at x.
+        let p = j.generic_minimal_polynomial(&x);
+        let mut value = vec![rational(0, 1); n];
+        for (k, c) in p.coefficients().iter().enumerate() {
+            for (v, t) in value.iter_mut().zip(j.power(&x, k)) {
+                *v = v.clone() + c.clone() * t;
+            }
+        }
+        assert!(value.iter().all(|v| *v == rational(0, 1)));
+    }
+}
+
+#[test]
+/// The Peirce decomposition of a diagonal idempotent e in rank 3: multiplication by e has
+/// eigenvalue 1 once, 1/2 on 2d dimensions, and 0 on the rest.
+fn test_jordan_peirce() {
+    for degree in [1, 2, 4, 8] {
+        let j = jordan_q(3, degree);
+        let n = j.dimension();
+        let e = j.basis_vector(0);
+        let (mut ones, mut halves, mut zeros) = (0, 0, 0);
+        for i in 0..n {
+            // Every basis vector is an eigenvector of multiplication by e.
+            let image = j.multiply(&e, &j.basis_vector(i));
+            let lambda = image[i].clone();
+            let expected: Vec<BigRational> = j.basis_vector(i).into_iter().map(|a| a * lambda.clone()).collect();
+            assert_eq!(image, expected);
+            if lambda == rational(1, 1) {
+                ones += 1
+            } else if lambda == rational(1, 2) {
+                halves += 1
+            } else {
+                assert_eq!(lambda, rational(0, 1));
+                zeros += 1
+            }
+        }
+        assert_eq!((ones, halves, zeros), (1, 2 * degree, n - 1 - 2 * degree));
+    }
+}
+
+#[test]
+/// A spin factor with a non-identity Gram matrix: e_1² = 2, so e_1 has determinant -2.
+fn test_spin_factor_gram() {
+    let gram = vec![vec![rational(2, 1), rational(1, 1)], vec![rational(1, 1), rational(3, 1)]];
+    let j = JordanAlgebra::spin_factor(gram);
+    assert_eq!(j.dimension(), 3);
+    assert_eq!(j.multiply(&j.basis_vector(1), &j.basis_vector(1)), vec![rational(2, 1), rational(0, 1), rational(0, 1)]);
+    assert_eq!(j.determinant(&j.basis_vector(1)), rational(-2, 1));
+}
