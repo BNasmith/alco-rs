@@ -1,5 +1,7 @@
 use super::*;
 use albert::Albert;
+use golden::{Golden, GoldenRing, Zeta15Real};
+use icosian::{Icosian, IcosianTriple};
 use octavian::Octavian;
 use rayon::prelude::*;
 use std::collections::HashSet;
@@ -330,4 +332,223 @@ fn test_octonion_projective_design() {
         let count = |t| points.iter().filter(|y| x.inner_product(y) == t).count();
         assert_eq!([18, 512, 288, 1], [0, 4, 8, 16].map(count));
     }
+}
+
+/// Small repeatable numbers between -4 and 4.
+fn small_numbers() -> impl FnMut() -> i64 {
+    let mut state = 1u64;
+    move || {
+        state = state * 48271 % 2147483647;
+        (state % 9) as i64 - 4
+    }
+}
+
+fn golden_samples(count: usize) -> Vec<Golden<i64>> {
+    let mut next = small_numbers();
+    (0..count).map(|_| Golden::new(next(), next())).collect()
+}
+
+fn extension_samples(count: usize) -> Vec<Zeta15Real<i64>> {
+    golden_samples(2 * count)
+        .chunks(2)
+        .map(|c| Zeta15Real::new(c[0], c[1]))
+        .collect()
+}
+
+/// Check the ring laws and exact division on every pair of samples.
+fn check_ring<S: GoldenRing>(samples: &[S]) {
+    let phi = S::golden(0, 1);
+    assert_eq!(phi * phi, phi + S::one());
+    for &x in samples {
+        assert_eq!(None, x.divide(&S::zero()));
+        for &y in samples {
+            assert_eq!(x * y, y * x);
+            assert_eq!((x * y) * phi, x * (y * phi));
+            assert_eq!((x + y) * phi, x * phi + y * phi);
+            assert_eq!(x, (x - y) + y);
+            if !y.is_zero() {
+                assert_eq!(Some(x), (x * y).divide(&y));
+            }
+        }
+    }
+    assert_eq!(None, S::one().divide(&S::golden(2, 0)));
+}
+
+#[test]
+fn golden_integers() {
+    let samples = golden_samples(30);
+    check_ring(&samples);
+    for x in &samples {
+        for y in &samples {
+            assert_eq!((*x * *y).norm(), x.norm() * y.norm());
+            assert_eq!((*x * *y).conjugate(), x.conjugate() * y.conjugate());
+        }
+    }
+    // 1 / φ = φ - 1.
+    let phi = Golden::<i64>::golden(0, 1);
+    assert_eq!(Some(Golden::new(-1, 1)), Golden::one().divide(&phi));
+}
+
+#[test]
+fn golden_extension() {
+    let samples = extension_samples(30);
+    check_ring(&samples);
+    for x in &samples {
+        for y in &samples {
+            assert_eq!(
+                (*x * *y).relative_norm(),
+                x.relative_norm() * y.relative_norm()
+            );
+        }
+    }
+    // ω - φ = 2cos(4π/15), a root of x⁴ - x³ - 4x² + 4x + 1. That polynomial has
+    // discriminant 1125, so its root generates the field of `Zeta15Real`.
+    let integer = |n| Zeta15Real::<i64>::golden(n, 0);
+    let c = Zeta15Real::omega() - Zeta15Real::golden(0, 1);
+    let value = c * c * c * c - c * c * c - integer(4) * c * c + integer(4) * c + integer(1);
+    assert!(value.is_zero());
+}
+
+/// The product of the quaternions with coordinates p and q.
+fn quaternion_product<S: GoldenRing>(p: [S; 4], q: [S; 4]) -> [S; 4] {
+    [
+        p[0] * q[0] - p[1] * q[1] - p[2] * q[2] - p[3] * q[3],
+        p[0] * q[1] + p[1] * q[0] + p[2] * q[3] - p[3] * q[2],
+        p[0] * q[2] - p[1] * q[3] + p[2] * q[0] + p[3] * q[1],
+        p[0] * q[3] + p[1] * q[2] - p[2] * q[1] + p[3] * q[0],
+    ]
+}
+
+/// Compare icosians with ordinary quaternion arithmetic, which does not use the tables.
+fn check_icosians<S: GoldenRing>(coordinates: &[S]) {
+    let two = S::golden(2, 0);
+    let basis = Icosian::<S>::basis_vectors();
+    let one = Icosian::<S>::one();
+    assert_eq!(
+        [two, S::zero(), S::zero(), S::zero()],
+        one.twice_quaternion()
+    );
+
+    let mut samples: Vec<Icosian<S>> = coordinates
+        .chunks_exact(4)
+        .map(|c| Icosian::new([c[0], c[1], c[2], c[3]]))
+        .collect();
+    samples.extend(basis);
+    for &x in &samples {
+        let q = x.twice_quaternion();
+        assert_eq!(Some(x), Icosian::from_twice_quaternion(q));
+        assert_eq!(
+            [q[0], -q[1], -q[2], -q[3]],
+            x.conjugate().twice_quaternion()
+        );
+        assert_eq!(q[0], x.trace());
+        assert_eq!(one.scale(x.norm()), x * x.conjugate());
+        assert_eq!((x, x), (one * x, x * one));
+        for &y in &samples {
+            // (2x)(2y) = 2(2xy).
+            assert_eq!(
+                quaternion_product(q, y.twice_quaternion()),
+                (x * y).scale(two).twice_quaternion()
+            );
+            assert_eq!((x * y).norm(), x.norm() * y.norm());
+            assert_eq!(x.inner_product(&y), (x * y.conjugate()).trace());
+            assert_eq!(x.inner_product(&y), (x + y).norm() - x.norm() - y.norm());
+        }
+    }
+
+    // The element i/2 is not an icosian.
+    let half_i = [S::zero(), S::one(), S::zero(), S::zero()];
+    assert_eq!(None, Icosian::from_twice_quaternion(half_i));
+
+    // The Gram matrix agrees with the inner product.
+    for i in 0..4 {
+        for j in 0..4 {
+            let [a, b] = Icosian::<S>::GRAM_MATRIX[i][j];
+            assert_eq!(S::golden(a, b), (basis[i] * basis[j].conjugate()).trace());
+        }
+    }
+}
+
+#[test]
+fn icosian_arithmetic() {
+    check_icosians(&golden_samples(40));
+    check_icosians(&extension_samples(40));
+}
+
+/// The number of units with each inner product with the identity. These are twice the
+/// real parts, so they count the classes of the binary icosahedral group.
+fn check_icosian_units<S: GoldenRing>() {
+    let units = Icosian::<S>::unit_vectors();
+    let set: HashSet<_> = units.iter().copied().collect();
+    assert_eq!((120, 120), (units.len(), set.len()));
+    for x in &units {
+        assert_eq!(S::one(), x.norm());
+        assert!(units.iter().all(|y| set.contains(&(*x * *y))));
+    }
+    let count = |a, b| {
+        let t = S::golden(a, b);
+        units.iter().filter(|x| x.trace() == t).count()
+    };
+    assert_eq!([1, 1], [count(2, 0), count(-2, 0)]);
+    assert_eq!([20, 20, 30], [count(1, 0), count(-1, 0), count(0, 0)]);
+    assert_eq!([12, 12], [count(0, 1), count(0, -1)]);
+    assert_eq!([12, 12], [count(-1, 1), count(1, -1)]);
+}
+
+#[test]
+fn icosian_units() {
+    check_icosian_units::<Golden<i64>>();
+    check_icosian_units::<Zeta15Real<i64>>();
+}
+
+fn check_icosian_reflections<S: GoldenRing>(coordinates: &[S]) {
+    let samples: Vec<IcosianTriple<S>> = coordinates
+        .chunks_exact(12)
+        .map(|c| {
+            let entry = |k: usize| Icosian::new([c[k], c[k + 1], c[k + 2], c[k + 3]]);
+            IcosianTriple::new(entry(0), entry(4), entry(8))
+        })
+        .collect();
+    let unit = Icosian::<S>::basis_vectors()[1];
+    let (zero, one) = (Icosian::<S>::zero(), Icosian::<S>::one());
+    // These have norm 1 or 2, so their reflections preserve all vectors of icosians.
+    let mirrors = [
+        IcosianTriple::new(one, zero, zero),
+        IcosianTriple::new(one, one, zero),
+        IcosianTriple::new(zero, unit, one),
+    ];
+    for r in &mirrors {
+        assert_eq!(Some(-*r), r.reflect(r));
+        for x in &samples {
+            let image = x.reflect(r).unwrap();
+            assert_eq!(Some(*x), image.reflect(r));
+            // The mirror depends only on the projector.
+            assert_eq!(Some(image), x.reflect(&r.left_multiply(unit)));
+            // Reflections commute with left multiplication, and preserve x y†.
+            assert_eq!(
+                Some(image.left_multiply(unit)),
+                x.left_multiply(unit).reflect(r)
+            );
+            for y in &samples {
+                assert_eq!(
+                    x.hermitian_product(y),
+                    image.hermitian_product(&y.reflect(r).unwrap())
+                );
+            }
+        }
+    }
+    for x in &samples {
+        assert_eq!(one.scale(x.norm()), x.hermitian_product(x));
+    }
+    // A mirror of norm 3 need not preserve them.
+    let r = IcosianTriple::new(one, one, one);
+    assert_eq!(None, mirrors[0].reflect(&r));
+    let nothing = IcosianTriple::new(zero, zero, zero);
+    assert_eq!(None, mirrors[0].reflect(&nothing));
+}
+
+#[test]
+fn icosian_reflections() {
+    check_icosian_reflections(&golden_samples(120));
+    check_icosian_reflections(&extension_samples(120));
 }
