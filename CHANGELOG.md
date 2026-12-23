@@ -5,6 +5,8 @@ Version numbers follow [Semantic Versioning](https://semver.org/).
 ## Unreleased
 
 ### Added
+- `polynomial`: polynomials in one variable over an exact field.
+- `jacobi`: Jacobi polynomials and the renormalized polynomials Q_k^ε and R_k^ε of spheres and projective spaces, ported from ALCO and tested against its values in `tests/reference/`.
 - `field`: exact fields with big-integer coefficients. The traits `Field` and `RealField`, implemented for the rationals (`BigRational`) and for real quadratic fields Q(√D) (`Quadratic<D>`), with exact signs, conjugates, norms and traces.
 - `albert::Albert`: the Albert algebra over the octavian integers, with its trace form, determinant, adjoint, cross product, Jordan product and quadratic map.
 - `triple::Triple`: row vectors of three octavians, their reflections, and bases of octonion Leech lattices.

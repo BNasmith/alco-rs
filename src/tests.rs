@@ -889,3 +889,76 @@ fn golay_coordinates_of_an_octavian_leech_lattice() {
     let even = |x: Octavian<i64>| x.coefficients.iter().all(|c| c % 2 == 0);
     assert!(working.iter().all(|&x| even(x - r)));
 }
+
+// Polynomials and Jacobi polynomials.
+
+use jacobi::{jacobi, q_polynomial, r_polynomial};
+use polynomial::Polynomial;
+
+fn poly(c: &[(i64, i64)]) -> Polynomial<BigRational> {
+    Polynomial::new(c.iter().map(|&(n, d)| rational(n, d)).collect())
+}
+
+#[test]
+/// Ring operations, evaluation and composition of polynomials.
+fn test_polynomial_arithmetic() {
+    let p = poly(&[(1, 1), (2, 1)]); // 1 + 2x
+    let q = poly(&[(-1, 1), (0, 1), (1, 3)]); // -1 + x²/3
+    assert_eq!(p.clone() * q.clone(), poly(&[(-1, 1), (-2, 1), (1, 3), (2, 3)]));
+    assert_eq!(p.clone() - p.clone(), Polynomial::zero());
+    assert_eq!((p.clone() - p.clone()).degree(), None);
+    assert_eq!(q.degree(), Some(2));
+    assert_eq!(q.evaluate(&rational(3, 1)), rational(2, 1));
+    // q(p(x)) = -1 + (1 + 2x)²/3
+    assert_eq!(q.compose(&p), poly(&[(-2, 3), (4, 3), (4, 3)]));
+    assert_eq!(q.compose(&p).evaluate(&rational(1, 1)), q.evaluate(&p.evaluate(&rational(1, 1))));
+    assert_eq!(format!("{}", q), "1/3*x^2 + -1");
+}
+
+#[test]
+/// Legendre and Chebyshev cases of the Jacobi polynomials, and the value at 1.
+fn test_jacobi_known_values() {
+    let zero = rational(0, 1);
+    // Legendre: P_2 = (3x² - 1)/2, P_3 = (5x³ - 3x)/2.
+    assert_eq!(jacobi(2, &zero, &zero), poly(&[(-1, 2), (0, 1), (3, 2)]));
+    assert_eq!(jacobi(3, &zero, &zero), poly(&[(0, 1), (-3, 2), (0, 1), (5, 2)]));
+    // P_k^(a,b)(1) = binomial(k + a, k) = (a+1)(a+2)...(a+k)/k!.
+    let a = rational(5, 2);
+    let b = rational(1, 2);
+    for k in 0..6 {
+        let expected = (1..=k).fold(rational(1, 1), |p, i| p * (a.clone() + rational(i as i64, 1)) / rational(i as i64, 1));
+        assert_eq!(jacobi(k, &a, &b).evaluate(&rational(1, 1)), expected);
+    }
+}
+
+#[test]
+/// Q_k^0(1) is the dimension of the harmonics of degree k, and Q_1² = m_1 + c_1 Q_1 + c_2 Q_2
+/// with the standard constants of the three-term recurrence.
+fn test_q_polynomial_dimensions() {
+    // Projective plane over H (rank 3, degree 4): dimensions 1, 14, 90.
+    let dims: Vec<BigRational> = (0..3).map(|k| q_polynomial(k, 0, 3, 4).evaluate(&rational(1, 1))).collect();
+    assert_eq!(dims, vec![rational(1, 1), rational(14, 1), rational(90, 1)]);
+    // The sphere S^2 (rank 2, degree 2): dimensions 2k + 1.
+    for k in 0..6 {
+        assert_eq!(q_polynomial(k, 0, 2, 2).evaluate(&rational(1, 1)), rational(2 * k as i64 + 1, 1));
+    }
+    for (rho, d) in [(3i64, 1i64), (3, 2), (3, 4), (3, 8), (4, 2), (5, 4), (7, 1)] {
+        let q1 = q_polynomial(1, 0, rho as u32, d as u32);
+        let q2 = q_polynomial(2, 0, rho as u32, d as u32);
+        let m1 = q1.evaluate(&rational(1, 1));
+        assert_eq!(m1, rational((rho - 1) * (d * rho + 2), 2));
+        let c1 = rational(2 * (rho - 2) * (d * rho + 2), d * rho + 4);
+        let c2 = rational(2 * rho * (d + 2) * (d * rho + 2), (d * rho + 4) * (d * rho + 6));
+        let rhs = Polynomial::constant(m1) + q1.scale(&c1) + q2.scale(&c2);
+        assert_eq!(q1.clone() * q1, rhs);
+    }
+}
+
+#[test]
+/// R_k^ε is the running sum of the Q_k^ε.
+fn test_r_polynomial() {
+    let r = r_polynomial(3, 1, 3, 8);
+    let sum = (0..=3).fold(Polynomial::zero(), |s, k| s + q_polynomial(k, 1, 3, 8));
+    assert_eq!(r, sum);
+    assert_eq!(q_polynomial(0, 1, 5, 2), Polynomial::constant(rational(5, 1)));
+}

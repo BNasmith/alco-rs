@@ -9,6 +9,7 @@ Tools for algebraic combinatorics in Rust. The crate provides:
 - `golden`: the golden integers Z[φ], and their extensions of degree two.
 - `icosian`: the icosian ring, a maximal order in the quaternion algebra over Q(√5), and vectors of three icosians.
 - `field`: exact fields with big-integer coefficients: the rationals and real quadratic fields Q(√D).
+- `polynomial` and `jacobi`: polynomials over exact fields, and the Jacobi and zonal polynomials of spheres and projective spaces.
 
 It is a companion to [ALCO](https://bnasmith.github.io/alco/), a package for the computer algebra system GAP.
 
@@ -71,3 +72,7 @@ Arithmetic uses the integer type you choose, such as `i32`. Choose one large eno
 ## License
 
 MIT. See the LICENSE file.
+
+## Origin of the design and Jordan-algebra code
+
+The modules `jacobi` (and the Jordan-algebra and design modules that follow it) are a Rust port of parts of the GAP package [ALCO](https://github.com/BNasmith/alco), which is distributed under GPL-3.0-or-later. ALCO's author releases this port under the MIT licence of this crate. Its tests compare against values computed by ALCO (`tests/reference/`).
