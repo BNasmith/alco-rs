@@ -8,7 +8,9 @@ pub mod field;
 pub mod golay;
 pub mod golden;
 pub mod icosian;
+pub mod jacobi;
 pub mod octavian;
+pub mod polynomial;
 pub mod triple;
 
 /// The number types that can be used for coordinates, such as `i32` and `i64`.
