@@ -86,3 +86,98 @@ fn jordan_algebras_match_alco() {
         assert_eq!(j.adjugate(&y), rationals(&e["test_element_adjugate"]));
     }
 }
+
+use alco_rs::design::{connection_coefficients, Design};
+use alco_rs::field::{Quadratic, RealField};
+
+/// Numbers in the reference file: rationals as strings, a + b√D as {"D", "a", "b"}.
+trait ReferenceNumber: RealField {
+    fn read(v: &Value) -> Self;
+}
+
+impl ReferenceNumber for BigRational {
+    fn read(v: &Value) -> Self {
+        rational(v)
+    }
+}
+
+impl<const D: i64> ReferenceNumber for Quadratic<D> {
+    fn read(v: &Value) -> Self {
+        if v.is_string() {
+            return Quadratic::new(rational(v), BigRational::from_integer(0.into()));
+        }
+        assert_eq!(v["D"].as_i64(), Some(D), "number from another quadratic field: {v}");
+        Quadratic::new(rational(&v["a"]), rational(&v["b"]))
+    }
+}
+
+fn read_list<F: ReferenceNumber>(v: &Value) -> Vec<F> {
+    v.as_array().unwrap().iter().map(F::read).collect()
+}
+
+/// The square-free D of the field containing the angles (1 for the rationals).
+fn field_of(e: &Value) -> i64 {
+    e["angle_set"].as_array().unwrap().iter().find_map(|a| a["D"].as_i64()).unwrap_or(1)
+}
+
+fn check_design<F: ReferenceNumber>(e: &Value) {
+    let (rank, degree) = (int(&e["rank"]) as usize, int(&e["degree"]) as usize);
+    let reference_angles: Vec<F> = read_list(&e["angle_set"]);
+    let mut design = Design::new(rank, degree, reference_angles.clone()).expect("valid design");
+    let label = format!("rank {rank}, degree {degree}, angles {:?}", design.angles());
+    let mut sorted = reference_angles.clone();
+    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    assert_eq!(design.angles(), sorted.as_slice(), "{label}");
+    assert_eq!(design.normalized_annihilator().coefficients(), read_list::<F>(&e["normalized_annihilator"]).as_slice(), "{label}");
+    assert_eq!(design.normalized_indicator_coefficients(), read_list::<F>(&e["normalized_indicator"]), "{label}");
+    assert_eq!(Value::Bool(design.has_positive_indicator_coefficients()), e["positive_indicator"], "{label}");
+    match &e["special_bound"] {
+        Value::Null => assert_eq!(design.special_bound(), None, "{label}"),
+        b => assert_eq!(design.special_bound(), Some(F::read(b)), "{label}"),
+    }
+    let Some(v) = e.get("cardinality") else { return };
+    design = design.with_cardinality(int(v));
+    if e.get("annihilator").is_none() {
+        return; // ALCO could not take the cardinality (see tests/reference/README.md).
+    }
+    assert_eq!(design.annihilator().unwrap().coefficients(), read_list::<F>(&e["annihilator"]).as_slice(), "{label}");
+    assert_eq!(design.indicator_coefficients().unwrap(), read_list::<F>(&e["indicator"]), "{label}");
+    let strength = match &e["strength"] {
+        Value::Null => None,
+        t => Some(int(t) as usize),
+    };
+    assert_eq!(design.strength(), strength, "{label}");
+    assert_eq!(Value::Bool(design.is_regular_scheme()), e["regular_scheme"], "{label}");
+    assert_eq!(Value::Bool(design.is_special_bound_design()), e["special_bound_design"], "{label}");
+    assert_eq!(Value::Bool(design.is_association_scheme()), e["association_scheme"], "{label}");
+    assert_eq!(Value::Bool(design.is_tight()), e["tight"], "{label}");
+    if let Some(sub) = e.get("subdegrees") {
+        // ALCO lists subdegrees in its own order of the angles; match them by angle.
+        let ours = design.subdegrees().unwrap();
+        for (a, n) in reference_angles.iter().zip(read_list::<F>(sub)) {
+            let position = design.angles().iter().position(|b| b == a).unwrap();
+            assert_eq!(ours[position], n, "{label}");
+        }
+    }
+    if let Some(cc) = e.get("connection_coefficients") {
+        let s = design.angles().len();
+        let expected: Vec<Vec<BigRational>> = cc.as_array().unwrap().iter().map(rationals).collect();
+        assert_eq!(connection_coefficients(s, rank, degree), expected, "{label}");
+    }
+}
+
+#[test]
+fn designs_match_alco() {
+    let cases = entries("design");
+    assert_eq!(cases.len(), 33);
+    for e in &cases {
+        match field_of(e) {
+            1 => check_design::<BigRational>(e),
+            5 => check_design::<Quadratic<5>>(e),
+            17 => check_design::<Quadratic<17>>(e),
+            29 => check_design::<Quadratic<29>>(e),
+            53 => check_design::<Quadratic<53>>(e),
+            d => panic!("no test field for D = {d}"),
+        }
+    }
+}
