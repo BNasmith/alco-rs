@@ -4,6 +4,8 @@ use core::ops::Neg;
 use num_traits::{FromPrimitive, Num};
 
 pub mod albert;
+pub mod golden;
+pub mod icosian;
 pub mod octavian;
 pub mod triple;
 

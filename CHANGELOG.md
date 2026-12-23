@@ -7,6 +7,8 @@ Version numbers follow [Semantic Versioning](https://semver.org/).
 ### Added
 - `albert::Albert`: the Albert algebra over the octavian integers, with its trace form, determinant, adjoint, cross product, Jordan product and quadratic map.
 - `triple::Triple`: row vectors of three octavians, their reflections, and bases of octonion Leech lattices.
+- `golden::Golden`: the golden integers a + bφ, and `golden::GoldenExtension`, their extensions of degree two. `Zeta15Real` is the first named example.
+- `icosian::Icosian`: the icosian ring over the golden integers or a larger ring, and `icosian::IcosianTriple`, row vectors of three icosians and their reflections.
 - `Scalar`: a name for the conditions on the coordinate type.
 
 ### Changed

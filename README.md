@@ -5,6 +5,8 @@ Tools for algebraic combinatorics in Rust. The crate provides:
 - `octavian`: the octavian integers, a maximal order in the octonion algebra whose lattice is a copy of E8.
 - `albert`: the Albert algebra of 3 × 3 Hermitian matrices over the octavian integers.
 - `triple`: vectors of three octavian integers, their reflections, and octonion Leech lattices.
+- `golden`: the golden integers Z[φ], and their extensions of degree two.
+- `icosian`: the icosian ring, a maximal order in the quaternion algebra over Q(√5), and vectors of three icosians.
 
 It is a companion to [ALCO](https://bnasmith.github.io/alco/), a package for the computer algebra system GAP.
 
@@ -37,6 +39,18 @@ let x = Albert::new([1, 2, 3], [u[0], u[1], u[2]]);
 assert_eq!(x.sharp().sharp(), x * x.determinant());
 ```
 
+```rust
+use alco_rs::{golden::{Golden, Zeta15Real}, icosian::Icosian};
+
+// Icosians over the golden integers.
+let units = Icosian::<Golden<i64>>::unit_vectors();
+assert_eq!(units.len(), 120);
+
+// Icosians over a larger ring, the integers of the real subfield of Q(ζ₁₅).
+let x = Icosian::one().scale(Zeta15Real::<i64>::omega());
+assert_eq!(x * x, Icosian::one().scale(Zeta15Real::omega() * Zeta15Real::omega()));
+```
+
 ## Conventions
 
 - An `Octavian` stores its eight coordinates in a basis of simple roots of E8. This is the basis called `OctonionE8Basis` in ALCO.
@@ -44,7 +58,8 @@ assert_eq!(x.sharp().sharp(), x * x.determinant());
 - `norm` is N(x) = x conj(x), so the 240 units have norm 1.
 - `inner_product` is N(x + y) - N(x) - N(y), so the inner product of x with itself is 2 N(x).
 - An `Albert` element (d, e, f | D, E, F) has D in row 2, column 3; E in row 3, column 1; and F in row 1, column 2. The conjugates fill the other positions.
-- A `Triple` is a row vector, and matrices act on the right. The projector of r is r†r / N(r).
+- An `Icosian` stores its four coordinates in a basis of simple roots of H4. This is the basis called `IcosianH4Generators` in ALCO.
+- A `Triple` or `IcosianTriple` is a row vector, and matrices act on the right. The projector of r is r†r / N(r).
 
 The basis is described in B. Nasmith, [*Tight Projective 5-Designs and Exceptional Structures*](https://espace.rmc.ca/jspui/handle/11264/1423) (2023), pp. 89-90.
 
