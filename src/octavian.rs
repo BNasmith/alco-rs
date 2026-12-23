@@ -89,12 +89,13 @@ where
         Octavian::one().scale(self.trace()) - *self
     }
 
-    /// Bimultiplication of octavians.
-    /// B(x) = - Norm(x)*ref(1)*ref(x), where Norm(x) = 1 on the roots of E8.
-    /// This simplifes to B(x)y = 2 <x,y> conjugate(x) - Norm(x) conjugate(y)
-    /// Need to check this more closely.
+    /// Bimultiplication of octavians: `x.bimultiplication(y)` is B(x)y = xyx.
+    /// The product xyx needs no brackets, since (xy)x = x(yx) in any alternative algebra.
+    /// It is computed as B(x)y = <x, conjugate(y)> x - Norm(x) conjugate(y),
+    /// where <x, y> is `inner_product`, so that <x, x> = 2 Norm(x).
     pub fn bimultiplication(self, other: Octavian<T>) -> Octavian<T> {
-        other.conjugate() * self.inner_product(&other) - self.conjugate() * (self.norm())
+        let other_conjugate = other.conjugate();
+        self * self.inner_product(&other_conjugate) - other_conjugate * self.norm()
     }
 
     /// Computes the left adjoint matrix of an `Octavian` element in the basis given by the coefficients.
