@@ -552,3 +552,117 @@ fn icosian_reflections() {
     check_icosian_reflections(&golden_samples(120));
     check_icosian_reflections(&extension_samples(120));
 }
+
+// Exact fields: the rationals and real quadratic fields.
+
+use field::{rational, BigRational, Field, Quadratic, RealField};
+use std::cmp::Ordering;
+
+type Q5 = Quadratic<5>;
+type Q29 = Quadratic<29>;
+
+#[test]
+/// Square-free checks used by the constructor.
+fn test_square_free() {
+    let free: Vec<i64> = (0..31).filter(|&n| field::is_square_free(n)).collect();
+    assert_eq!(free, vec![2, 3, 5, 6, 7, 10, 11, 13, 14, 15, 17, 19, 21, 22, 23, 26, 29, 30]);
+}
+
+#[test]
+#[should_panic]
+/// Q(√4) is not a quadratic field.
+fn test_square_rejected() {
+    let _ = Quadratic::<4>::sqrt_d();
+}
+
+#[test]
+/// √D squared is D, and the field axioms hold on a few elements.
+fn test_quadratic_arithmetic() {
+    let r = Q29::sqrt_d();
+    assert_eq!(r.clone() * r.clone(), Q29::from_integer(29));
+    let x = Q29::from_ints(3, -2, 7);
+    let y = Q29::from_ints(-5, 4, 3);
+    let z = Q29::from_ints(1, 1, 2);
+    assert_eq!((x.clone() * y.clone()) * z.clone(), x.clone() * (y.clone() * z.clone()));
+    assert_eq!(x.clone() * (y.clone() + z.clone()), x.clone() * y.clone() + x.clone() * z.clone());
+    assert_eq!(x.clone() * x.inverse().unwrap(), Q29::one());
+    assert_eq!((x.clone() / y.clone()) * y.clone(), x);
+    assert_eq!(Q29::zero().inverse(), None);
+    assert_eq!(<Q29 as Field>::degree(), 2);
+}
+
+#[test]
+/// The conjugate is a field automorphism, and the norm and trace are rational.
+fn test_conjugate_norm_trace() {
+    let x = Q5::from_ints(2, 3, 5);
+    let y = Q5::from_ints(-1, 7, 2);
+    assert_eq!((x.clone() * y.clone()).conjugate(), x.conjugate() * y.conjugate());
+    assert_eq!(x.clone() * x.conjugate(), Q5::from_rational(x.norm()));
+    assert_eq!(x.clone() + x.conjugate(), Q5::from_rational(x.trace()));
+    // The norm of the golden ratio φ = (1 + √5)/2 is -1.
+    assert_eq!(Q5::from_ints(1, 1, 2).norm(), rational(-1, 1));
+}
+
+#[test]
+/// Exact signs, including elements extremely close to zero.
+fn test_quadratic_sign() {
+    // Solutions of the Pell equation x² - 2y² = 1 give x - y√2 = 1/(x + y√2), tiny but positive.
+    let tiny = Quadratic::<2>::from_ints(665857, -470832, 1);
+    assert_eq!(tiny.sign(), Ordering::Greater);
+    assert_eq!((-tiny.clone()).sign(), Ordering::Less);
+    assert!(tiny.to_f64() > 0.0 && tiny.to_f64() < 1e-5);
+    // Larger than i64 allows: (1 + √2)^60 has coefficients near 10^22.
+    let big = Quadratic::<2>::from_ints(1, 1, 1).pow(60);
+    let back = big.conjugate() * big.clone();
+    assert_eq!(back, Quadratic::<2>::one()); // norm of 1 + √2 is -1, and 60 is even
+    assert_eq!((big.conjugate()).sign(), Ordering::Greater);
+    // 3 - √10 < 0 < 3 - √8 = 3 - 2√2.
+    assert_eq!(Quadratic::<10>::from_ints(3, -1, 1).sign(), Ordering::Less);
+    assert_eq!(Quadratic::<2>::from_ints(3, -2, 1).sign(), Ordering::Greater);
+    assert_eq!(Q29::zero().sign(), Ordering::Equal);
+}
+
+#[test]
+/// The order is total and agrees with floating point on well-separated values.
+fn test_quadratic_order() {
+    let mut v: Vec<Q29> = vec![
+        Q29::from_ints(13, 1, 42),
+        Q29::from_ints(13, -1, 42),
+        Q29::from_ints(1, 0, 3),
+        Q29::from_ints(-1, 1, 2),
+        Q29::from_ints(-1, -1, 2),
+    ];
+    v.sort();
+    let f: Vec<f64> = v.iter().map(|x| x.to_f64()).collect();
+    assert!(f.windows(2).all(|w| w[0] < w[1]));
+    assert_eq!(v[0], Q29::from_ints(-1, -1, 2));
+    assert!(Q29::from_ints(1, 0, 3) < Q29::from_ints(13, 1, 42));
+}
+
+#[test]
+/// The eigenvalues (-1 ± √v)/2 of a conference graph on v vertices satisfy y² + y = (v - 1)/4.
+fn test_conference_eigenvalues() {
+    for y in [Q29::from_ints(-1, 1, 2), Q29::from_ints(-1, -1, 2)] {
+        assert_eq!(y.clone() * y.clone() + y.clone(), Q29::from_integer(7));
+        assert_eq!(y.to_rational(), None);
+    }
+    let y = Quadratic::<17>::from_ints(-1, 1, 2);
+    assert_eq!(y.clone() * y.clone() + y, Quadratic::<17>::from_integer(4));
+}
+
+#[test]
+/// The rationals as a field, and printing of quadratic elements.
+fn test_rationals_and_display() {
+    let q = rational(6, -4);
+    assert_eq!(q, rational(-3, 2));
+    assert_eq!(q.inverse(), Some(rational(-2, 3)));
+    assert_eq!(q.sign(), Ordering::Less);
+    assert_eq!(<BigRational as Field>::degree(), 1);
+    assert_eq!(BigRational::from_integer(5.into()).to_rational(), Some(rational(5, 1)));
+    assert_eq!(Q29::from_ints(-1, 1, 2).to_string(), "(-1 + √29)/2");
+    assert_eq!(Q29::from_ints(13, -1, 42).to_string(), "(13 - √29)/42");
+    assert_eq!(Q29::from_ints(0, 2, 3).to_string(), "(2√29)/3");
+    assert_eq!(Q29::from_ints(5, 0, 1).to_string(), "5");
+    assert_eq!(Q29::from_ints(1, 0, 3).to_string(), "1/3");
+    assert_eq!(Q29::from_ints(1, 0, 3).to_rational(), Some(rational(1, 3)));
+}
