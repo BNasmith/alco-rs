@@ -2,6 +2,11 @@
 
 Version numbers follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+- Removed the unused dependency `num`. `rayon` is now needed only to run the tests.
+
 ## 0.1.1
 
 ### Fixed

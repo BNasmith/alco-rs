@@ -1,4 +1,3 @@
-// use num::integer;
 use core::ops::{Add, Mul, Neg, Sub};
 use num_traits::{FromPrimitive, Num};
 use std::fmt::Debug;
