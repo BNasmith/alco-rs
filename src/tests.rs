@@ -1,7 +1,9 @@
 use super::*;
+use albert::Albert;
 use octavian::Octavian;
 use rayon::prelude::*;
 use std::collections::HashSet;
+use triple::Triple;
 
 #[test]
 /// Ensure that the norm works.
@@ -173,5 +175,159 @@ fn test_product_against_octonion_rule() {
             }
             assert_eq!(expected, actual);
         }
+    }
+}
+
+/// The 576 roots of x^2 + x + 2 in the octavian integers.
+fn roots() -> Vec<Octavian<i64>> {
+    let units = Octavian::<i64>::unit_vectors();
+    let mut found = HashSet::new();
+    for x in units {
+        for y in units {
+            // Sums of two orthogonal units are the elements of norm 2.
+            if x.inner_product(&y) == 0 && (x + y).trace() == -1 {
+                found.insert(x + y);
+            }
+        }
+    }
+    let mut found: Vec<_> = found.into_iter().collect();
+    found.sort_by_key(|x| x.coefficients);
+    assert_eq!(576, found.len());
+    found
+}
+
+/// Elements of the Albert algebra with small varied coordinates.
+fn albert_samples() -> Vec<Albert<i64>> {
+    (1..9i64)
+        .map(|n| {
+            Albert::from_coordinates(std::array::from_fn(|k| {
+                (n * n * (k as i64 + 2) * (k as i64 + n)) % 7 - 3
+            }))
+        })
+        .collect()
+}
+
+#[test]
+/// Compare the Jordan product with matrix multiplication, and check the identities
+/// that define the trace form, adjoint, cross product and determinant.
+fn test_albert_algebra() {
+    let samples = albert_samples();
+    let one = Albert::<i64>::one();
+    for x in &samples {
+        assert_eq!(*x, Albert::from_coordinates(x.coordinates()));
+        for y in &samples {
+            // 2(x o y) = xy + yx, entry by entry.
+            let (a, b, c) = (x.matrix(), y.matrix(), x.twice_jordan_product(y).matrix());
+            for i in 0..3 {
+                for j in 0..3 {
+                    let sum = (0..3).fold(Octavian::zero(), |s, k| {
+                        s + a[i][k] * b[k][j] + b[i][k] * a[k][j]
+                    });
+                    assert_eq!(sum, c[i][j]);
+                }
+            }
+            assert_eq!(2 * x.inner_product(y), x.twice_jordan_product(y).trace());
+            assert_eq!((*x + *y).sharp() - x.sharp() - y.sharp(), x.cross(y));
+            // P(x)y = 2 x o (x o y) - x^2 o y, multiplied by 4.
+            let square = x.twice_jordan_product(x);
+            assert_eq!(
+                x.quadratic(y) * 4,
+                x.twice_jordan_product(&x.twice_jordan_product(y)) * 2
+                    - square.twice_jordan_product(y)
+            );
+        }
+        assert_eq!(x.scale(2), x.twice_jordan_product(&one));
+        assert_eq!(
+            one * (2 * x.determinant()),
+            x.twice_jordan_product(&x.sharp())
+        );
+        assert_eq!(x.scale(x.determinant()), x.sharp().sharp());
+    }
+}
+
+#[test]
+/// The Elkies-Gross element E = (2, 2, 2 | r, r, r) has determinant 1.
+fn test_elkies_gross_determinant() {
+    for r in roots() {
+        assert_eq!(1, Albert::new([2; 3], [r; 3]).determinant());
+    }
+}
+
+#[test]
+/// The lattice L(conj(r), r) is even and unimodular, contains (1, 1, r) but not
+/// (1, 1, conj(r)), and is preserved by the reflection in (1, 1, r).
+fn test_leech_lattice() {
+    let one = Octavian::one();
+    let r = roots()[0];
+    let basis = Triple::leech_basis(r.conjugate(), r);
+    // The lattice equals its dual, so x lies in it when all these are integers.
+    let contains = |x: &Triple<i64>| basis.iter().all(|b| x.inner_product(b) % 2 == 0);
+    assert!(basis.iter().all(contains));
+    assert!(basis.iter().all(|x| x.norm() % 2 == 0));
+
+    let mirror = Triple::new(one, one, r);
+    assert!(contains(&mirror));
+    assert!(!contains(&Triple::new(one, one, r.conjugate())));
+    for x in &basis {
+        let image = x.reflect(&mirror).unwrap();
+        assert!(contains(&image));
+        assert_eq!(x.norm(), image.norm());
+        assert_eq!(*x, image.reflect(&mirror).unwrap());
+    }
+}
+
+#[test]
+/// Reflections in three suitable sets of vectors generate the tight projective
+/// 5-design of 819 points in the octonion projective plane (Nasmith 2023, Example
+/// 6.42). Each point is at inner product 0, 1/4, 1/2 with 18, 512, 288 others.
+fn test_octonion_projective_design() {
+    let (zero, one) = (Octavian::<i64>::zero(), Octavian::<i64>::one());
+    let all = roots();
+    // Three roots that are congruent mod 2.
+    let congruent = |x: &&Octavian<i64>| {
+        let difference = **x - all[0];
+        difference.coefficients.iter().all(|c| c % 2 == 0)
+    };
+    let mirrors: Vec<Triple<i64>> = all
+        .iter()
+        .filter(congruent)
+        .take(3)
+        .flat_map(|&r| {
+            let s = r.conjugate();
+            [
+                Triple::new(one.scale(2), zero, zero),
+                Triple::new(s, zero, s),
+                Triple::new(one, one, r),
+            ]
+        })
+        .collect();
+    assert_eq!(9, mirrors.len());
+
+    // Every projector in the design, multiplied by 4, is integral.
+    let mut points: Vec<Albert<i64>> = vec![];
+    let mut seen = HashSet::new();
+    for r in &mirrors {
+        assert_eq!(4, r.norm());
+        if seen.insert(r.gram()) {
+            points.push(r.gram());
+        }
+    }
+    let mut next = 0;
+    while next < points.len() {
+        for r in &mirrors {
+            let image = points[next].reflect(r).unwrap();
+            if seen.insert(image) {
+                points.push(image);
+            }
+        }
+        next += 1;
+        assert!(points.len() <= 819);
+    }
+    assert_eq!(819, points.len());
+    for x in &points {
+        assert_eq!((4, Albert::zero()), (x.trace(), x.sharp()));
+        // Inner products are multiplied by 16.
+        let count = |t| points.iter().filter(|y| x.inner_product(y) == t).count();
+        assert_eq!([18, 512, 288, 1], [0, 4, 8, 16].map(count));
     }
 }
