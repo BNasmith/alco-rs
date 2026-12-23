@@ -5,6 +5,8 @@ Version numbers follow [Semantic Versioning](https://semver.org/).
 ## Unreleased
 
 ### Added
+- `design`: designs in spheres and projective spaces given by an angle set (rational or quadratic irrational) and a cardinality: normalized annihilator and indicator coefficients, the special bound, strength, tightness, the scheme categories, subdegrees and connection coefficients, as in ALCO. Unlike ALCO, a cardinality can be given when there is no special bound.
+- `linalg`: exact solution of square linear systems, inverses and matrix products over any field.
 - `jordan`: simple Euclidean Jordan algebras with ALCO's bases (spin factors, and Hermitian matrices over R, C, H and O), with products, traces, the Gram matrix, generic minimal polynomials, determinants and adjugates, over any exact field. Tested against ALCO.
 - `polynomial`: polynomials in one variable over an exact field.
 - `jacobi`: Jacobi polynomials and the renormalized polynomials Q_k^ε and R_k^ε of spheres and projective spaces, ported from ALCO and tested against its values in `tests/reference/`.

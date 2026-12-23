@@ -1053,3 +1053,70 @@ fn test_spin_factor_gram() {
     assert_eq!(j.multiply(&j.basis_vector(1), &j.basis_vector(1)), vec![rational(2, 1), rational(0, 1), rational(0, 1)]);
     assert_eq!(j.determinant(&j.basis_vector(1)), rational(-2, 1));
 }
+
+// Exact linear algebra and designs.
+
+use design::Design;
+
+#[test]
+/// Solving, inverting and multiplying small rational matrices.
+fn test_linalg() {
+    let a = vec![
+        vec![rational(2, 1), rational(1, 1), rational(0, 1)],
+        vec![rational(1, 1), rational(3, 1), rational(1, 1)],
+        vec![rational(0, 1), rational(1, 1), rational(4, 1)],
+    ];
+    let x = linalg::solve(&a, &[rational(3, 1), rational(5, 1), rational(5, 1)]).unwrap();
+    assert_eq!(x, vec![rational(1, 1), rational(1, 1), rational(1, 1)]);
+    let inv = linalg::inverse(&a).unwrap();
+    let id: Vec<Vec<BigRational>> = (0..3).map(|i| (0..3).map(|j| rational((i == j) as i64, 1)).collect()).collect();
+    assert_eq!(linalg::multiply(&a, &inv), id);
+    let singular = vec![vec![rational(1, 1), rational(2, 1)], vec![rational(2, 1), rational(4, 1)]];
+    assert_eq!(linalg::solve(&singular, &[rational(1, 1), rational(1, 1)]), None);
+}
+
+#[test]
+/// The 27 points of a tight 2-design in the octonionic projective plane form a regular
+/// simplex in the 26-dimensional traceless part, so their one angle is 1/3 - 1/39 = 4/13.
+fn test_design_27_points() {
+    let d = Design::new(3, 8, vec![rational(4, 13)]).unwrap();
+    assert_eq!(d.special_bound(), Some(rational(27, 1)));
+    let d = d.with_cardinality(27);
+    assert_eq!(d.strength(), Some(2));
+    assert!(d.is_tight() && d.is_association_scheme());
+    assert_eq!(d.subdegrees(), Some(vec![rational(26, 1)]));
+    // With fewer points the bound is not attained and the strength is not defined.
+    let d = Design::new(3, 8, vec![rational(4, 13)]).unwrap().with_cardinality(26);
+    assert_eq!(d.strength(), None);
+    assert!(!d.is_regular_scheme());
+}
+
+#[test]
+/// Inputs that do not describe a design are refused, and angle sets are sorted.
+fn test_design_inputs() {
+    assert!(Design::new(3, 3, vec![rational(1, 4)]).is_none());
+    assert!(Design::new(4, 8, vec![rational(1, 4)]).is_none());
+    assert!(Design::new(3, 2, vec![rational(1, 1)]).is_none());
+    assert!(Design::new(3, 2, vec![rational(-1, 4)]).is_none());
+    assert!(Design::<BigRational>::new(3, 2, vec![]).is_none());
+    let d = Design::new(4, 2, vec![rational(1, 3), rational(0, 1), rational(1, 3)]).unwrap();
+    assert_eq!(d.angles(), &[rational(0, 1), rational(1, 3)]);
+    assert!(d.has_orthogonal_points());
+    // The first row of the connection coefficients is Q_0 = 1.
+    let f = design::connection_coefficients(2, 4, 2);
+    assert_eq!(f[0], vec![rational(1, 1), rational(0, 1), rational(0, 1)]);
+}
+
+#[test]
+/// The regular pentagon in the real projective line: irrational angles cos²36° and cos²72°.
+/// Its indicator coefficients are not all positive, so there is no special bound, but unlike
+/// ALCO a cardinality can still be given.
+fn test_design_pentagon() {
+    let d = Design::new(2, 1, vec![Q5::from_ints(5, 1, 8), Q5::from_ints(5, -1, 8)]).unwrap();
+    assert!(d.angles()[0] < d.angles()[1]);
+    assert!(!d.has_positive_indicator_coefficients());
+    assert_eq!(d.special_bound(), None);
+    let d = d.with_cardinality(5);
+    assert_eq!(d.annihilator().unwrap().evaluate(&Q5::one()), Q5::from_integer(5));
+    assert_eq!(d.strength(), None);
+}

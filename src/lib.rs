@@ -4,12 +4,14 @@ use core::ops::Neg;
 use num_traits::{FromPrimitive, Num};
 
 pub mod albert;
+pub mod design;
 pub mod field;
 pub mod golay;
 pub mod golden;
 pub mod icosian;
 pub mod jacobi;
 pub mod jordan;
+pub mod linalg;
 pub mod octavian;
 pub mod polynomial;
 pub mod triple;
