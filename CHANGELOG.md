@@ -5,6 +5,7 @@ Version numbers follow [Semantic Versioning](https://semver.org/).
 ## Unreleased
 
 ### Added
+- `field`: exact fields with big-integer coefficients. The traits `Field` and `RealField`, implemented for the rationals (`BigRational`) and for real quadratic fields Q(√D) (`Quadratic<D>`), with exact signs, conjugates, norms and traces.
 - `albert::Albert`: the Albert algebra over the octavian integers, with its trace form, determinant, adjoint, cross product, Jordan product and quadratic map.
 - `triple::Triple`: row vectors of three octavians, their reflections, and bases of octonion Leech lattices.
 - `golden::Golden`: the golden integers a + bφ, and `golden::GoldenExtension`, their extensions of degree two. `Zeta15Real` is the first named example.
@@ -12,6 +13,7 @@ Version numbers follow [Semantic Versioning](https://semver.org/).
 - `Scalar`: a name for the conditions on the coordinate type.
 
 ### Changed
+- New dependencies `num-bigint`, `num-rational` and `num-integer`, for exact arithmetic without overflow.
 - Removed the unused dependency `num`. `rayon` is now needed only to run the tests.
 
 ## 0.1.1
