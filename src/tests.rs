@@ -1212,3 +1212,48 @@ fn test_scheme_identities_rational() {
         check_scheme_identities(&d);
     }
 }
+
+#[test]
+/// Compare the product with the left adjoint matrix, which uses a separate table, and
+/// check the conversion to octonion coordinates on the basis.
+fn test_product_against_adjoint_matrix() {
+    for (x, row) in Octavian::<i32>::basis_vectors().iter().zip(DOUBLED_BASIS) {
+        // DOUBLED_BASIS lists the coordinates as i_1, ..., i_6, i_0, 1.
+        let u = x.twice_octonion();
+        assert_eq!(row, [u[2], u[3], u[4], u[5], u[6], u[7], u[1], u[0]]);
+    }
+    let samples: Vec<Octavian<i64>> = (1..60i64)
+        .map(|n| {
+            Octavian::new(std::array::from_fn(|k| {
+                (n * n * (k as i64 + 3)) % 1009 - 504
+            }))
+        })
+        .collect();
+    for x in &samples {
+        let matrix = x.left_adjoint_matrix();
+        for y in &samples {
+            let expected =
+                matrix.map(|row| row.iter().zip(y.coefficients).map(|(a, b)| a * b).sum());
+            assert_eq!(Octavian::new(expected), *x * *y);
+        }
+    }
+}
+
+#[test]
+/// Compare the reflection of a triple with multiplication by the matrix I - 2[r].
+fn test_reflection_against_matrix() {
+    let one = Octavian::one();
+    let units = Octavian::<i64>::unit_vectors();
+    for r in roots().iter().step_by(48) {
+        let mirror = Triple::new(one, one, *r);
+        for k in 0..230 {
+            // Multiplying by 2 makes every reflection integral, since N(mirror) = 4.
+            let x = Triple([units[k], units[k + 5], units[k + 9]].map(|u| u.scale(2)));
+            let matrix = Albert::one().scale(4) - mirror.gram().scale(2);
+            assert_eq!(
+                x.times(&matrix),
+                Triple(x.reflect(&mirror).unwrap().0.map(|u| u.scale(4)))
+            );
+        }
+    }
+}
