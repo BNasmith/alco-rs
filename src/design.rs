@@ -22,7 +22,13 @@ use core::cmp::Ordering;
 /// The zonal polynomial Q_k (ε = 0) of the space, with coefficients mapped into F.
 fn q_in<F: RealField>(k: usize, rank: usize, degree: usize) -> Polynomial<F> {
     let q = q_polynomial(k, 0, rank as u32, degree as u32);
-    Polynomial::new(q.coefficients().iter().cloned().map(F::from_rational).collect())
+    Polynomial::new(
+        q.coefficients()
+            .iter()
+            .cloned()
+            .map(F::from_rational)
+            .collect(),
+    )
 }
 
 /// The coefficients c_0, ..., c_n of a polynomial p of degree at most n in the basis Q_0, ..., Q_n,
@@ -74,13 +80,21 @@ impl<F: RealField> Design<F> {
         if rank > 2 && ![1, 2, 4, 8].contains(&degree) || (degree == 8 && rank > 3) {
             return None;
         }
-        if angles.iter().any(|a| a.sign() == Ordering::Less || *a >= F::one()) {
+        if angles
+            .iter()
+            .any(|a| a.sign() == Ordering::Less || *a >= F::one())
+        {
             return None;
         }
         let mut angles = angles;
         angles.sort_by(|a, b| a.partial_cmp(b).unwrap());
         angles.dedup();
-        Some(Design { rank, degree, angles, cardinality: None })
+        Some(Design {
+            rank,
+            degree,
+            angles,
+            cardinality: None,
+        })
     }
 
     /// The same design with a given number of points.
@@ -110,20 +124,30 @@ impl<F: RealField> Design<F> {
 
     /// F(x) = ∏ (x - a)/(1 - a) over the angles a, which is 1 at x = 1 and 0 at each angle.
     pub fn normalized_annihilator(&self) -> Polynomial<F> {
-        self.angles.iter().fold(Polynomial::constant(F::one()), |p, a| {
-            let factor = Polynomial::new(vec![-a.clone(), F::one()]).scale(&(F::one() / (F::one() - a.clone())));
-            p * factor
-        })
+        self.angles
+            .iter()
+            .fold(Polynomial::constant(F::one()), |p, a| {
+                let factor = Polynomial::new(vec![-a.clone(), F::one()])
+                    .scale(&(F::one() / (F::one() - a.clone())));
+                p * factor
+            })
     }
 
     /// The coefficients f_0, ..., f_s of the normalized annihilator in the basis Q_0, ..., Q_s.
     pub fn normalized_indicator_coefficients(&self) -> Vec<F> {
-        in_zonal_basis(&self.normalized_annihilator(), self.angles.len(), self.rank, self.degree)
+        in_zonal_basis(
+            &self.normalized_annihilator(),
+            self.angles.len(),
+            self.rank,
+            self.degree,
+        )
     }
 
     /// Whether every normalized indicator coefficient is positive.
     pub fn has_positive_indicator_coefficients(&self) -> bool {
-        self.normalized_indicator_coefficients().iter().all(|f| f.sign() == Ordering::Greater)
+        self.normalized_indicator_coefficients()
+            .iter()
+            .all(|f| f.sign() == Ordering::Greater)
     }
 
     /// The special bound 1/f_0 on the number of points, which holds when all the normalized
@@ -144,7 +168,12 @@ impl<F: RealField> Design<F> {
     /// v · f_k for k = 0, ..., s, for a design with a cardinality.
     pub fn indicator_coefficients(&self) -> Option<Vec<F>> {
         let v = F::from_integer(self.cardinality? as i64);
-        Some(self.normalized_indicator_coefficients().into_iter().map(|f| f * v.clone()).collect())
+        Some(
+            self.normalized_indicator_coefficients()
+                .into_iter()
+                .map(|f| f * v.clone())
+                .collect(),
+        )
     }
 
     /// Whether the cardinality equals the special bound.
@@ -163,7 +192,10 @@ impl<F: RealField> Design<F> {
         }
         let s = self.angles.len();
         let coefficients = self.indicator_coefficients()?;
-        (0..=s).filter(|&i| coefficients[i] == F::one()).map(|i| s + i).max()
+        (0..=s)
+            .filter(|&i| coefficients[i] == F::one())
+            .map(|i| s + i)
+            .max()
     }
 
     /// Whether the design attains the special bound and t = 2s - ε, where ε = 1 if 0 is an angle.
@@ -175,7 +207,8 @@ impl<F: RealField> Design<F> {
     /// Whether the design attains the special bound and t ≥ 2s - 2, so that its angles define
     /// a Q-polynomial association scheme.
     pub fn is_association_scheme(&self) -> bool {
-        self.strength().is_some_and(|t| t + 2 >= 2 * self.angles.len())
+        self.strength()
+            .is_some_and(|t| t + 2 >= 2 * self.angles.len())
     }
 
     /// Whether the design attains the special bound, so that the number of points at each angle
@@ -194,8 +227,12 @@ impl<F: RealField> Design<F> {
         let s = self.angles.len();
         let v = F::from_integer(self.cardinality? as i64);
         let f = connection_coefficients(s, self.rank, self.degree);
-        let matrix: Vec<Vec<F>> = (0..s).map(|i| self.angles.iter().map(|a| a.pow(i as u32)).collect()).collect();
-        let rhs: Vec<F> = (0..s).map(|i| v.clone() * F::from_rational(f[i][0].clone()) - F::one()).collect();
+        let matrix: Vec<Vec<F>> = (0..s)
+            .map(|i| self.angles.iter().map(|a| a.pow(i as u32)).collect())
+            .collect();
+        let rhs: Vec<F> = (0..s)
+            .map(|i| v.clone() * F::from_rational(f[i][0].clone()) - F::one())
+            .collect();
         solve(&matrix, &rhs)
     }
 }
@@ -223,7 +260,9 @@ impl<F: RealField> Design<F> {
         let s = self.angles.len();
         let v = F::from_integer(self.cardinality? as i64);
         let f = connection_coefficients(s - 1, self.rank, self.degree);
-        let q: Vec<Polynomial<F>> = (0..s).map(|k| q_in::<F>(k, self.rank, self.degree)).collect();
+        let q: Vec<Polynomial<F>> = (0..s)
+            .map(|k| q_in::<F>(k, self.rank, self.degree))
+            .collect();
         // Row (i, j) and column (a, b) of the system: a^i b^j.
         let mut matrix = Vec::with_capacity(s * s);
         for i in 0..s {
@@ -276,7 +315,15 @@ impl<F: RealField> Design<F> {
     pub fn reduced_adjacency_matrices(&self) -> Option<Vec<Vec<Vec<F>>>> {
         let p = self.intersection_numbers()?;
         let n = p.len();
-        Some((0..n).map(|i| (0..n).map(|j| (0..n).map(|k| p[k][i][j].clone()).collect()).collect()).collect())
+        Some(
+            (0..n)
+                .map(|i| {
+                    (0..n)
+                        .map(|j| (0..n).map(|k| p[k][i][j].clone()).collect())
+                        .collect()
+                })
+                .collect(),
+        )
     }
 
     /// Row j holds the coefficients of the idempotent E_j (in the order E_1, ..., E_s, E_0) in
@@ -291,13 +338,19 @@ impl<F: RealField> Design<F> {
         // E_i = (Σ_a Q_i(a) A_a + Q_i(1) I) / v for 1 ≤ i < s.
         for i in 1..s {
             let q = q_in::<F>(i, self.rank, self.degree);
-            let mut row: Vec<F> = self.angles.iter().map(|a| q.evaluate(a) / v.clone()).collect();
+            let mut row: Vec<F> = self
+                .angles
+                .iter()
+                .map(|a| q.evaluate(a) / v.clone())
+                .collect();
             row.push(q.evaluate(&F::one()) / v.clone());
             rows.push(row);
         }
         // E_0 = J / v, and E_s = I - E_0 - (E_1 + ... + E_{s-1}).
         let e0 = vec![F::one() / v.clone(); s + 1];
-        let mut es: Vec<F> = (0..=s).map(|i| if i == s { F::one() } else { F::zero() }).collect();
+        let mut es: Vec<F> = (0..=s)
+            .map(|i| if i == s { F::one() } else { F::zero() })
+            .collect();
         for row in rows.iter().chain(std::iter::once(&e0)) {
             for (x, y) in es.iter_mut().zip(row) {
                 *x = x.clone() - y.clone();
@@ -318,7 +371,11 @@ impl<F: RealField> Design<F> {
     pub fn second_eigenmatrix(&self) -> Option<Vec<Vec<F>>> {
         let v = F::from_integer(self.cardinality? as i64);
         let c = self.idempotent_coefficients()?;
-        Some(c.into_iter().map(|row| row.into_iter().map(|x| x * v.clone()).collect()).collect())
+        Some(
+            c.into_iter()
+                .map(|row| row.into_iter().map(|x| x * v.clone()).collect())
+                .collect(),
+        )
     }
 
     /// The ranks of E_1, ..., E_s, E_0: the coefficients of the identity in v E_j.

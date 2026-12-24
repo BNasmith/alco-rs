@@ -2,20 +2,6 @@ use core::ops::{Add, Mul, Neg, Sub};
 use num_traits::{FromPrimitive, Num};
 use std::fmt::Debug;
 
-/// Twice the basis vectors, in the coordinates 1, i_0, i_1, ..., i_6. These are the
-/// vectors of `OctonionE8Basis` in ALCO, which lists the coordinates as
-/// i_1, ..., i_6, i_0, 1.
-const TWICE_BASIS: [[i8; 8]; 8] = [
-    [0, 1, -1, 0, 0, 0, 1, 1],
-    [0, -1, -1, -1, 0, -1, 0, 0],
-    [0, -1, 0, 1, 1, 0, -1, 0],
-    [0, 0, 1, 0, -1, 1, 1, 0],
-    [0, 1, 0, -1, 1, 0, -1, 0],
-    [0, 0, 0, 1, 0, -1, 1, -1],
-    [0, 0, -1, 0, -1, 1, -1, 0],
-    [-1, 0, 1, 0, 0, -1, 0, 1],
-];
-
 /// The octavian integers are defined in Conway and Smith's book, [On Quaternions and Octonions](https://www.routledge.com/On-Quaternions-and-Octonions/Conway-Smith/p/book/9781568811345), and elsewhere.
 #[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
 pub struct Octavian<T>
@@ -32,9 +18,7 @@ where
 {
     /// Create a new `Octavian`.
     pub const fn new(coefficients: [T; 8]) -> Self {
-        Octavian {
-            coefficients,
-        }
+        Octavian { coefficients }
     }
 
     /// Returns the trace of an octavian.
@@ -103,12 +87,48 @@ where
     }
 
     /// The octonion coordinates [a, a_0, ..., a_6] of 2x = a + a_0 i_0 + ... + a_6 i_6.
+    #[inline]
     pub fn twice_octonion(&self) -> [T; 8] {
-        core::array::from_fn(|c| {
-            (0..8).fold(T::zero(), |sum, k| {
-                sum + self.coefficients[k] * TWICE_BASIS[k][c].into()
-            })
-        })
+        // Twice the basis vectors, in the coordinates 1, i_0, i_1, ..., i_6, are the rows
+        //    [0, 1, -1, 0, 0, 0, 1, 1]      [0, 1, 0, -1, 1, 0, -1, 0]
+        //    [0, -1, -1, -1, 0, -1, 0, 0]   [0, 0, 0, 1, 0, -1, 1, -1]
+        //    [0, -1, 0, 1, 1, 0, -1, 0]     [0, 0, -1, 0, -1, 1, -1, 0]
+        //    [0, 0, 1, 0, -1, 1, 1, 0]      [-1, 0, 1, 0, 0, -1, 0, 1]
+        // of a matrix. This is OctonionE8Basis in ALCO, which lists the coordinates as
+        // i_1, ..., i_6, i_0, 1. The entries below are the columns of the matrix.
+        let x = self.coefficients;
+        [
+            -x[7],
+            x[0] - x[1] - x[2] + x[4],
+            x[3] - x[0] - x[1] - x[6] + x[7],
+            x[2] - x[1] - x[4] + x[5],
+            x[2] - x[3] + x[4] - x[6],
+            x[3] - x[1] - x[5] + x[6] - x[7],
+            x[0] - x[2] + x[3] - x[4] + x[5] - x[6],
+            x[0] - x[5] + x[7],
+        ]
+    }
+
+    /// The octavian x such that 4x has octonion coordinates w. This inverts
+    /// `twice_octonion`, up to the factor 2.
+    #[inline]
+    fn from_four_times_octonion(w: [T; 8]) -> Self {
+        // The columns of twice the inverse of the matrix in `twice_octonion`. Positive and negative terms
+        // alternate where possible, to keep the sums small.
+        let [w0, w1, w2, w3, w4, w5, w6, w7] = w;
+        let twice = |x: T| x + x;
+        let (d, d7) = (twice(w0), twice(w7));
+        let sum = w4 - w2 + w5 + w6;
+        Self::new([
+            (sum - d) / 4.into(),
+            (sum - w1 - w3 - w7 - d - w0) / 4.into(),
+            (sum + w4 - w1 + w5 - w7 - d - d) / 4.into(),
+            (sum + w4 - w1 + twice(w5) - w3 + w6 - d7 - d - d - d) / 4.into(),
+            (sum + w4 - w3 + w5 - d7 - d - d - w0) / 4.into(),
+            (sum - d7 - d - d) / 4.into(),
+            (w5 - w2 - w7 - d - w0) / 4.into(),
+            -w0 / 2.into(),
+        ])
     }
 
     /// Bimultiplication of octavians: `x.bimultiplication(y)` is B(x)y = xyx.
@@ -574,15 +594,26 @@ where
     T: FromPrimitive + Num + Copy + Neg<Output = T> + From<i8>,
 {
     type Output = Self;
+    /// The product is computed in octonion coordinates, where it needs 64 products of
+    /// numbers and no other multiplications by variables. If 2x and 2y have octonion
+    /// coordinates u and v, then uv has the coordinates of 4xy.
+    ///
+    /// No number that occurs on the way is larger than 72 sqrt(N(x) N(y)).
+    #[inline]
     fn mul(self, other: Self) -> Self::Output {
-        // Compute the left adjoint matrix of `self`.
-        let left_matrix = self.left_adjoint_matrix();
-        let mut coefficients = [T::zero(); 8];
-        for i in 0..8 {
-            for j in 0..8 {
-                coefficients[i] = coefficients[i] + left_matrix[i][j] * other.coefficients[j];
-            }
+        let (u, v) = (self.twice_octonion(), other.twice_octonion());
+        let mut w = [T::zero(); 8];
+        w[0] = u[0] * v[0];
+        for t in 0..7 {
+            // The position of i_t is t + 1. First 1 i_t = i_t 1 = i_t and i_t i_t = -1.
+            w[0] = w[0] - u[t + 1] * v[t + 1];
+            w[t + 1] = w[t + 1] + u[0] * v[t + 1] + u[t + 1] * v[0];
+            // Then i_t i_{t+1} = i_{t+3} and its cyclic shifts, with ij = -ji.
+            let (a, b, c) = (t + 1, (t + 1) % 7 + 1, (t + 3) % 7 + 1);
+            w[c] = w[c] + u[a] * v[b] - u[b] * v[a];
+            w[a] = w[a] + u[b] * v[c] - u[c] * v[b];
+            w[b] = w[b] + u[c] * v[a] - u[a] * v[c];
         }
-        Self::new(coefficients)
+        Self::from_four_times_octonion(w)
     }
 }

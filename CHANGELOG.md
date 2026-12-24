@@ -21,6 +21,7 @@ Version numbers follow [Semantic Versioning](https://semver.org/).
 - `Scalar`: a name for the conditions on the coordinate type.
 
 ### Changed
+- The product of octavians is computed in octonion coordinates, and `Triple::reflect` uses fewer products. The results are the same, several times faster.
 - New dependencies `num-bigint`, `num-rational` and `num-integer`, for exact arithmetic without overflow.
 - Removed the unused dependency `num`. `rayon` is now needed only to run the tests.
 

@@ -57,7 +57,13 @@ impl<T: Scalar> Triple<T> {
         assert!(r.is_commutative(), "the entries of r must commute");
         let n = r.norm();
         assert!(!n.is_zero(), "r must not be zero");
-        let change = self.times(&r.gram().scale(2.into()));
+        // x (r†r) has entries sum_i x_i (conj(r_i) r_j). The entries of r lie in one
+        // complex subalgebra, and any octonion generates an associative algebra with
+        // it, so this is (sum_i x_i conj(r_i)) r_j. That takes 6 products, not 12.
+        let product = (0..3).fold(Octavian::zero(), |sum, i| {
+            sum + self.0[i] * r.0[i].conjugate()
+        });
+        let change = Triple(r.0.map(|x| (product * x).scale(2.into())));
         let integral = |x: &Octavian<T>| x.coefficients.iter().all(|&c| (c % n).is_zero());
         change.0.iter().all(integral).then(|| {
             let divided = change

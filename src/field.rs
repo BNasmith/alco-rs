@@ -142,7 +142,10 @@ pub fn is_square_free(n: i64) -> bool {
 impl<const D: i64> Quadratic<D> {
     /// The element a + b√D.
     pub fn new(a: BigRational, b: BigRational) -> Self {
-        assert!(is_square_free(D), "Quadratic<{D}>: D must be square-free and greater than 1");
+        assert!(
+            is_square_free(D),
+            "Quadratic<{D}>: D must be square-free and greater than 1"
+        );
         Quadratic { a, b }
     }
 
@@ -174,7 +177,8 @@ impl<const D: i64> Quadratic<D> {
     /// An approximation by a floating-point number, for display or for choosing candidates only.
     pub fn to_f64(&self) -> f64 {
         use num_traits::ToPrimitive;
-        self.a.to_f64().unwrap_or(f64::NAN) + self.b.to_f64().unwrap_or(f64::NAN) * (D as f64).sqrt()
+        self.a.to_f64().unwrap_or(f64::NAN)
+            + self.b.to_f64().unwrap_or(f64::NAN) * (D as f64).sqrt()
     }
 }
 
@@ -298,9 +302,19 @@ impl<const D: i64> fmt::Display for Quadratic<D> {
             s.push_str(&a.to_string());
         }
         if !b.is_zero() {
-            let sign = if b.is_negative() { "-" } else if s.is_empty() { "" } else { "+" };
+            let sign = if b.is_negative() {
+                "-"
+            } else if s.is_empty() {
+                ""
+            } else {
+                "+"
+            };
             let size = b.abs();
-            let coefficient = if size.is_one() { String::new() } else { size.to_string() };
+            let coefficient = if size.is_one() {
+                String::new()
+            } else {
+                size.to_string()
+            };
             if s.is_empty() {
                 s = format!("{sign}{coefficient}√{D}");
             } else {

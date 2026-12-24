@@ -33,18 +33,30 @@ pub struct CompositionAlgebra {
 impl CompositionAlgebra {
     /// The real numbers, with basis [1].
     pub fn real() -> Self {
-        CompositionAlgebra { dimension: 1, unit: 0, table: vec![vec![(1, 0)]] }
+        CompositionAlgebra {
+            dimension: 1,
+            unit: 0,
+            table: vec![vec![(1, 0)]],
+        }
     }
 
     /// The complex numbers, with basis [1, i] (ALCO uses `Basis(CF(4), [1, E(4)])`).
     pub fn complex() -> Self {
-        CompositionAlgebra { dimension: 2, unit: 0, table: vec![vec![(1, 0), (1, 1)], vec![(1, 1), (-1, 0)]] }
+        CompositionAlgebra {
+            dimension: 2,
+            unit: 0,
+            table: vec![vec![(1, 0), (1, 1)], vec![(1, 1), (-1, 0)]],
+        }
     }
 
     /// The quaternions, with basis [e, i, j, k] as in GAP's `QuaternionAlgebra(Rationals)`:
     /// i² = j² = k² = -1 and ij = k.
     pub fn quaternion() -> Self {
-        Self::from_signed_table(4, 0, &[[1, 2, 3, 4], [2, -1, 4, -3], [3, -4, -1, 2], [4, 3, -2, -1]])
+        Self::from_signed_table(
+            4,
+            0,
+            &[[1, 2, 3, 4], [2, -1, 4, -3], [3, -4, -1, 2], [4, 3, -2, -1]],
+        )
     }
 
     /// The octonions, with basis [e1, ..., e8] as in ALCO's `OctonionAlgebra(Rationals)`.
@@ -70,9 +82,17 @@ impl CompositionAlgebra {
     fn from_signed_table<const N: usize>(dimension: usize, unit: usize, t: &[[i8; N]]) -> Self {
         let table = t
             .iter()
-            .map(|row| row.iter().map(|&s| (s.signum(), (s.unsigned_abs() - 1) as usize)).collect())
+            .map(|row| {
+                row.iter()
+                    .map(|&s| (s.signum(), (s.unsigned_abs() - 1) as usize))
+                    .collect()
+            })
             .collect();
-        CompositionAlgebra { dimension, unit, table }
+        CompositionAlgebra {
+            dimension,
+            unit,
+            table,
+        }
     }
 
     /// The product of two elements given by coefficients.
@@ -88,7 +108,11 @@ impl CompositionAlgebra {
                 }
                 let (sign, k) = self.table[i][j];
                 let term = a.clone() * b.clone();
-                z[k] = if sign > 0 { z[k].clone() + term } else { z[k].clone() - term };
+                z[k] = if sign > 0 {
+                    z[k].clone() + term
+                } else {
+                    z[k].clone() - term
+                };
             }
         }
         z
@@ -96,7 +120,16 @@ impl CompositionAlgebra {
 
     /// The conjugate: the identity coefficient is kept and the others change sign.
     fn conjugate<F: Field>(&self, x: &[F]) -> Vec<F> {
-        x.iter().enumerate().map(|(i, a)| if i == self.unit { a.clone() } else { -a.clone() }).collect()
+        x.iter()
+            .enumerate()
+            .map(|(i, a)| {
+                if i == self.unit {
+                    a.clone()
+                } else {
+                    -a.clone()
+                }
+            })
+            .collect()
     }
 }
 
@@ -125,7 +158,11 @@ impl<F: Field> JordanAlgebra<F> {
         }
         if rank == 2 {
             let gram = (0..=degree)
-                .map(|i| (0..=degree).map(|j| if i == j { F::one() } else { F::zero() }).collect())
+                .map(|i| {
+                    (0..=degree)
+                        .map(|j| if i == j { F::one() } else { F::zero() })
+                        .collect()
+                })
                 .collect();
             return Some(Self::spin_factor(gram));
         }
@@ -164,12 +201,18 @@ impl<F: Field> JordanAlgebra<F> {
     /// Hermitian matrices of size `rank` over a composition algebra, with A ∘ B = (AB + BA)/2.
     pub fn hermitian(rank: usize, c: &CompositionAlgebra) -> Self {
         let d = c.dimension;
-        let pairs: Vec<(usize, usize)> = (0..rank).flat_map(|i| (i + 1..rank).map(move |j| (i, j))).collect();
+        let pairs: Vec<(usize, usize)> = (0..rank)
+            .flat_map(|i| (i + 1..rank).map(move |j| (i, j)))
+            .collect();
         let n = rank + pairs.len() * d;
         // A matrix is a rank × rank array of composition-algebra elements.
         type Matrix<F> = Vec<Vec<Vec<F>>>;
         let zero_matrix = || -> Matrix<F> { vec![vec![vec![F::zero(); d]; rank]; rank] };
-        let unit = |k: usize| -> Vec<F> { (0..d).map(|i| if i == k { F::one() } else { F::zero() }).collect() };
+        let unit = |k: usize| -> Vec<F> {
+            (0..d)
+                .map(|i| if i == k { F::one() } else { F::zero() })
+                .collect()
+        };
         // The basis matrices, in ALCO's order.
         let mut basis: Vec<Matrix<F>> = Vec::with_capacity(n);
         for i in 0..rank {
@@ -214,10 +257,17 @@ impl<F: Field> JordanAlgebra<F> {
             for b in &basis {
                 let ab = coordinates(&matrix_product(a, b));
                 let ba = coordinates(&matrix_product(b, a));
-                products.push(ab.into_iter().zip(ba).map(|(x, y)| (x + y) * half.clone()).collect());
+                products.push(
+                    ab.into_iter()
+                        .zip(ba)
+                        .map(|(x, y)| (x + y) * half.clone())
+                        .collect(),
+                );
             }
         }
-        let one = (0..n).map(|i| if i < rank { F::one() } else { F::zero() }).collect();
+        let one = (0..n)
+            .map(|i| if i < rank { F::one() } else { F::zero() })
+            .collect();
         Self::from_products(rank, d, products, one)
     }
 
@@ -226,9 +276,18 @@ impl<F: Field> JordanAlgebra<F> {
         let n = one.len();
         let ratio = F::from_integer(rank as i64) / F::from_integer(n as i64);
         let basis_traces = (0..n)
-            .map(|i| (0..n).fold(F::zero(), |s, k| s + products[i * n + k][k].clone()) * ratio.clone())
+            .map(|i| {
+                (0..n).fold(F::zero(), |s, k| s + products[i * n + k][k].clone()) * ratio.clone()
+            })
             .collect();
-        JordanAlgebra { rank, degree, dimension: n, products, one, basis_traces }
+        JordanAlgebra {
+            rank,
+            degree,
+            dimension: n,
+            products,
+            one,
+            basis_traces,
+        }
     }
 
     pub fn dimension(&self) -> usize {
@@ -242,7 +301,9 @@ impl<F: Field> JordanAlgebra<F> {
 
     /// The basis vector b_i.
     pub fn basis_vector(&self, i: usize) -> Vec<F> {
-        (0..self.dimension).map(|k| if k == i { F::one() } else { F::zero() }).collect()
+        (0..self.dimension)
+            .map(|k| if k == i { F::one() } else { F::zero() })
+            .collect()
     }
 
     /// The identity element.
@@ -285,14 +346,20 @@ impl<F: Field> JordanAlgebra<F> {
 
     /// The trace, a linear form with tr(1) = rank.
     pub fn trace(&self, x: &[F]) -> F {
-        x.iter().zip(&self.basis_traces).fold(F::zero(), |s, (a, t)| s + a.clone() * t.clone())
+        x.iter()
+            .zip(&self.basis_traces)
+            .fold(F::zero(), |s, (a, t)| s + a.clone() * t.clone())
     }
 
     /// The Gram matrix of the trace form, tr(b_i ∘ b_j).
     pub fn gram_matrix(&self) -> Vec<Vec<F>> {
         let n = self.dimension;
         (0..n)
-            .map(|i| (0..n).map(|j| self.trace(self.basis_product(i, j))).collect())
+            .map(|i| {
+                (0..n)
+                    .map(|j| self.trace(self.basis_product(i, j)))
+                    .collect()
+            })
             .collect()
     }
 
@@ -321,7 +388,11 @@ impl<F: Field> JordanAlgebra<F> {
     /// The determinant, (-1)^rank times the constant term of the generic minimal polynomial.
     pub fn determinant(&self, x: &[F]) -> F {
         let c0 = self.generic_minimal_polynomial(x).coefficient(0);
-        if self.rank % 2 == 0 { c0 } else { -c0 }
+        if self.rank % 2 == 0 {
+            c0
+        } else {
+            -c0
+        }
     }
 
     /// The adjugate x^#, with x ∘ x^# = det(x) · 1. It is (-1)^(rank+1) q(x), where q is the
@@ -335,6 +406,10 @@ impl<F: Field> JordanAlgebra<F> {
                 *s = s.clone() + c.clone() * t;
             }
         }
-        if self.rank % 2 == 1 { sum } else { sum.into_iter().map(|a| -a).collect() }
+        if self.rank % 2 == 1 {
+            sum
+        } else {
+            sum.into_iter().map(|a| -a).collect()
+        }
     }
 }

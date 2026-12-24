@@ -7,13 +7,20 @@ use crate::field::Field;
 /// Gaussian elimination with exact arithmetic: any nonzero pivot will do.
 pub fn solve<F: Field>(a: &[Vec<F>], b: &[F]) -> Option<Vec<F>> {
     let n = a.len();
-    assert!(a.iter().all(|row| row.len() == n) && b.len() == n, "solve needs a square system");
+    assert!(
+        a.iter().all(|row| row.len() == n) && b.len() == n,
+        "solve needs a square system"
+    );
     // The augmented matrix [A | b].
-    let mut m: Vec<Vec<F>> = a.iter().zip(b).map(|(row, bi)| {
-        let mut r = row.clone();
-        r.push(bi.clone());
-        r
-    }).collect();
+    let mut m: Vec<Vec<F>> = a
+        .iter()
+        .zip(b)
+        .map(|(row, bi)| {
+            let mut r = row.clone();
+            r.push(bi.clone());
+            r
+        })
+        .collect();
     for col in 0..n {
         let pivot = (col..n).find(|&r| !m[r][col].is_zero())?;
         m.swap(col, pivot);
@@ -39,10 +46,16 @@ pub fn inverse<F: Field>(a: &[Vec<F>]) -> Option<Vec<Vec<F>>> {
     let n = a.len();
     let mut columns = Vec::with_capacity(n);
     for j in 0..n {
-        let e: Vec<F> = (0..n).map(|i| if i == j { F::one() } else { F::zero() }).collect();
+        let e: Vec<F> = (0..n)
+            .map(|i| if i == j { F::one() } else { F::zero() })
+            .collect();
         columns.push(solve(a, &e)?);
     }
-    Some((0..n).map(|i| (0..n).map(|j| columns[j][i].clone()).collect()).collect())
+    Some(
+        (0..n)
+            .map(|i| (0..n).map(|j| columns[j][i].clone()).collect())
+            .collect(),
+    )
 }
 
 /// The product of two matrices.
