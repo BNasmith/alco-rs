@@ -22,10 +22,7 @@ fn int(n: i64) -> BigRational {
 ///
 /// Computed by the three-term recurrence. Panics unless a > -1 and b > -1.
 pub fn jacobi(k: usize, a: &BigRational, b: &BigRational) -> Polynomial<BigRational> {
-    assert!(
-        *a > int(-1) && *b > int(-1),
-        "Jacobi parameters must exceed -1"
-    );
+    assert!(*a > int(-1) && *b > int(-1), "Jacobi parameters must exceed -1");
     let (a, b) = (a.clone(), b.clone());
     // P_0 = 1 and P_1 = ((a - b) + (a + b + 2) x) / 2.
     let mut previous = Polynomial::constant(int(1));
@@ -43,10 +40,7 @@ pub fn jacobi(k: usize, a: &BigRational, b: &BigRational) -> Polynomial<BigRatio
     for n in 1..k {
         let n = int(n as i64);
         let s = int(2) * n.clone() + a.clone() + b.clone();
-        let a1 = int(2)
-            * (n.clone() + int(1))
-            * (n.clone() + a.clone() + b.clone() + int(1))
-            * s.clone();
+        let a1 = int(2) * (n.clone() + int(1)) * (n.clone() + a.clone() + b.clone() + int(1)) * s.clone();
         let a2 = (s.clone() + int(1)) * (a.clone() * a.clone() - b.clone() * b.clone());
         let a3 = s.clone() * (s.clone() + int(1)) * (s.clone() + int(2));
         let a4 = int(2) * (n.clone() + a.clone()) * (n.clone() + b.clone()) * (s + int(2));
@@ -75,21 +69,14 @@ fn pochhammer(a: &BigRational, n: usize) -> BigRational {
 /// Q_0^0 = 1.
 pub fn q_polynomial(k: usize, epsilon: u8, rank: u32, degree: u32) -> Polynomial<BigRational> {
     assert!(epsilon <= 1, "epsilon must be 0 or 1");
-    assert!(
-        rank >= 2 && degree >= 1,
-        "rank must be at least 2 and degree at least 1"
-    );
+    assert!(rank >= 2 && degree >= 1, "rank must be at least 2 and degree at least 1");
     if k == 0 && epsilon == 0 {
         return Polynomial::constant(int(1));
     }
     let m = BigRational::new(BigInt::from(degree), 2.into());
     let n = m.clone() * int(rank as i64);
     let e = int(epsilon as i64);
-    let p = jacobi(
-        k,
-        &(n.clone() - m.clone() - int(1)),
-        &(m.clone() - int(1) + e.clone()),
-    );
+    let p = jacobi(k, &(n.clone() - m.clone() - int(1)), &(m.clone() - int(1) + e.clone()));
     let p = p.compose(&Polynomial::new(vec![int(-1), int(2)]));
     let k_rational = int(k as i64);
     let leading = pochhammer(&n, k + epsilon as usize - 1)
@@ -102,7 +89,5 @@ pub fn q_polynomial(k: usize, epsilon: u8, rank: u32, degree: u32) -> Polynomial
 
 /// The sum R_k^ε = Q_0^ε + Q_1^ε + ... + Q_k^ε.
 pub fn r_polynomial(k: usize, epsilon: u8, rank: u32, degree: u32) -> Polynomial<BigRational> {
-    (0..=k).fold(Polynomial::zero(), |sum, n| {
-        sum + q_polynomial(n, epsilon, rank, degree)
-    })
+    (0..=k).fold(Polynomial::zero(), |sum, n| sum + q_polynomial(n, epsilon, rank, degree))
 }

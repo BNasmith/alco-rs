@@ -565,10 +565,7 @@ type Q29 = Quadratic<29>;
 /// Square-free checks used by the constructor.
 fn test_square_free() {
     let free: Vec<i64> = (0..31).filter(|&n| field::is_square_free(n)).collect();
-    assert_eq!(
-        free,
-        vec![2, 3, 5, 6, 7, 10, 11, 13, 14, 15, 17, 19, 21, 22, 23, 26, 29, 30]
-    );
+    assert_eq!(free, vec![2, 3, 5, 6, 7, 10, 11, 13, 14, 15, 17, 19, 21, 22, 23, 26, 29, 30]);
 }
 
 #[test]
@@ -586,14 +583,8 @@ fn test_quadratic_arithmetic() {
     let x = Q29::from_ints(3, -2, 7);
     let y = Q29::from_ints(-5, 4, 3);
     let z = Q29::from_ints(1, 1, 2);
-    assert_eq!(
-        (x.clone() * y.clone()) * z.clone(),
-        x.clone() * (y.clone() * z.clone())
-    );
-    assert_eq!(
-        x.clone() * (y.clone() + z.clone()),
-        x.clone() * y.clone() + x.clone() * z.clone()
-    );
+    assert_eq!((x.clone() * y.clone()) * z.clone(), x.clone() * (y.clone() * z.clone()));
+    assert_eq!(x.clone() * (y.clone() + z.clone()), x.clone() * y.clone() + x.clone() * z.clone());
     assert_eq!(x.clone() * x.inverse().unwrap(), Q29::one());
     assert_eq!((x.clone() / y.clone()) * y.clone(), x);
     assert_eq!(Q29::zero().inverse(), None);
@@ -605,10 +596,7 @@ fn test_quadratic_arithmetic() {
 fn test_conjugate_norm_trace() {
     let x = Q5::from_ints(2, 3, 5);
     let y = Q5::from_ints(-1, 7, 2);
-    assert_eq!(
-        (x.clone() * y.clone()).conjugate(),
-        x.conjugate() * y.conjugate()
-    );
+    assert_eq!((x.clone() * y.clone()).conjugate(), x.conjugate() * y.conjugate());
     assert_eq!(x.clone() * x.conjugate(), Q5::from_rational(x.norm()));
     assert_eq!(x.clone() + x.conjugate(), Q5::from_rational(x.trace()));
     // The norm of the golden ratio φ = (1 + √5)/2 is -1.
@@ -630,10 +618,7 @@ fn test_quadratic_sign() {
     assert_eq!((big.conjugate()).sign(), Ordering::Greater);
     // 3 - √10 < 0 < 3 - √8 = 3 - 2√2.
     assert_eq!(Quadratic::<10>::from_ints(3, -1, 1).sign(), Ordering::Less);
-    assert_eq!(
-        Quadratic::<2>::from_ints(3, -2, 1).sign(),
-        Ordering::Greater
-    );
+    assert_eq!(Quadratic::<2>::from_ints(3, -2, 1).sign(), Ordering::Greater);
     assert_eq!(Q29::zero().sign(), Ordering::Equal);
 }
 
@@ -673,10 +658,7 @@ fn test_rationals_and_display() {
     assert_eq!(q.inverse(), Some(rational(-2, 3)));
     assert_eq!(q.sign(), Ordering::Less);
     assert_eq!(<BigRational as Field>::degree(), 1);
-    assert_eq!(
-        BigRational::from_integer(5.into()).to_rational(),
-        Some(rational(5, 1))
-    );
+    assert_eq!(BigRational::from_integer(5.into()).to_rational(), Some(rational(5, 1)));
     assert_eq!(Q29::from_ints(-1, 1, 2).to_string(), "(-1 + √29)/2");
     assert_eq!(Q29::from_ints(13, -1, 42).to_string(), "(13 - √29)/42");
     assert_eq!(Q29::from_ints(0, 2, 3).to_string(), "(2√29)/3");
@@ -741,9 +723,7 @@ fn group_order(generators: &[[u8; 24]]) -> u64 {
                 let mut h = then(&then(&a, g), &inverse(&reach[i][g[x] as usize].unwrap()));
                 let mut j = 0;
                 while j < base.len() {
-                    let Some(b) = reach[j][h[base[j]] as usize] else {
-                        break;
-                    };
+                    let Some(b) = reach[j][h[base[j]] as usize] else { break };
                     h = then(&h, &inverse(&b));
                     j += 1;
                 }
@@ -801,9 +781,7 @@ fn m24_generators() {
     let g = golay::M24_GENERATORS;
     let octads: HashSet<_> = golay::octads().into_iter().collect();
     for p in &g {
-        assert!(octads
-            .iter()
-            .all(|&w| octads.contains(&golay::permute(p, w))));
+        assert!(octads.iter().all(|&w| octads.contains(&golay::permute(p, w))));
     }
     // Check the third generator against its description, t ↦ -1/t.
     for t in 1..7 {
@@ -843,10 +821,7 @@ fn raw_product(x: [i64; 8], y: [i64; 8]) -> [i64; 8] {
 #[test]
 fn octonion_coordinates() {
     let units = Octavian::<i64>::unit_vectors();
-    assert_eq!(
-        [2, 0, 0, 0, 0, 0, 0, 0],
-        Octavian::<i64>::one().twice_octonion()
-    );
+    assert_eq!([2, 0, 0, 0, 0, 0, 0, 0], Octavian::<i64>::one().twice_octonion());
     for x in units {
         for y in units.iter().step_by(7) {
             let doubled = (x * *y).twice_octonion().map(|c| 2 * c);
@@ -862,7 +837,8 @@ fn is_wilson_vector(v: &[i64; 24]) -> bool {
     // or all odd with sum 2 mod 4.
     let in_l = |x: &[i64; 8]| {
         let odd = x[0].rem_euclid(2);
-        x.iter().all(|c| c.rem_euclid(2) == odd) && x.iter().sum::<i64>().rem_euclid(4) == 2 * odd
+        x.iter().all(|c| c.rem_euclid(2) == odd)
+            && x.iter().sum::<i64>().rem_euclid(4) == 2 * odd
     };
     // x is in Ls exactly when x conj(s) is in 2L, because s conj(s) = 2.
     let s = [-1, 1, 1, 1, 1, 1, 1, 1];
@@ -872,9 +848,7 @@ fn is_wilson_vector(v: &[i64; 24]) -> bool {
         core::array::from_fn(|k| terms.iter().map(|t| v[8 * t + k]).sum())
     };
     [[0], [1], [2]].iter().all(|t| in_l(&sum(t)))
-        && [[0, 1], [1, 2], [0, 2]]
-            .iter()
-            .all(|t| in_twice_l(raw_product(sum(t), s)))
+        && [[0, 1], [1, 2], [0, 2]].iter().all(|t| in_twice_l(raw_product(sum(t), s)))
         && in_twice_l(raw_product(sum(&[0, 1, 2]), s_bar))
 }
 
@@ -888,9 +862,7 @@ fn conjugate_entries(v: &[i64; 24]) -> [i64; 24] {
 /// Both are Leech lattices spanned by their short vectors, so one inclusion is enough.
 fn golay_code_of_wilsons_lattice() {
     let vectors = golay::leech_short_vectors();
-    assert!(vectors
-        .iter()
-        .all(|v| is_wilson_vector(&conjugate_entries(v))));
+    assert!(vectors.iter().all(|v| is_wilson_vector(&conjugate_entries(v))));
     // Without the conjugation this fails.
     assert!(!vectors.iter().all(is_wilson_vector));
 }
@@ -932,20 +904,14 @@ fn poly(c: &[(i64, i64)]) -> Polynomial<BigRational> {
 fn test_polynomial_arithmetic() {
     let p = poly(&[(1, 1), (2, 1)]); // 1 + 2x
     let q = poly(&[(-1, 1), (0, 1), (1, 3)]); // -1 + x²/3
-    assert_eq!(
-        p.clone() * q.clone(),
-        poly(&[(-1, 1), (-2, 1), (1, 3), (2, 3)])
-    );
+    assert_eq!(p.clone() * q.clone(), poly(&[(-1, 1), (-2, 1), (1, 3), (2, 3)]));
     assert_eq!(p.clone() - p.clone(), Polynomial::zero());
     assert_eq!((p.clone() - p.clone()).degree(), None);
     assert_eq!(q.degree(), Some(2));
     assert_eq!(q.evaluate(&rational(3, 1)), rational(2, 1));
     // q(p(x)) = -1 + (1 + 2x)²/3
     assert_eq!(q.compose(&p), poly(&[(-2, 3), (4, 3), (4, 3)]));
-    assert_eq!(
-        q.compose(&p).evaluate(&rational(1, 1)),
-        q.evaluate(&p.evaluate(&rational(1, 1)))
-    );
+    assert_eq!(q.compose(&p).evaluate(&rational(1, 1)), q.evaluate(&p.evaluate(&rational(1, 1))));
     assert_eq!(format!("{}", q), "1/3*x^2 + -1");
 }
 
@@ -955,17 +921,12 @@ fn test_jacobi_known_values() {
     let zero = rational(0, 1);
     // Legendre: P_2 = (3x² - 1)/2, P_3 = (5x³ - 3x)/2.
     assert_eq!(jacobi(2, &zero, &zero), poly(&[(-1, 2), (0, 1), (3, 2)]));
-    assert_eq!(
-        jacobi(3, &zero, &zero),
-        poly(&[(0, 1), (-3, 2), (0, 1), (5, 2)])
-    );
+    assert_eq!(jacobi(3, &zero, &zero), poly(&[(0, 1), (-3, 2), (0, 1), (5, 2)]));
     // P_k^(a,b)(1) = binomial(k + a, k) = (a+1)(a+2)...(a+k)/k!.
     let a = rational(5, 2);
     let b = rational(1, 2);
     for k in 0..6 {
-        let expected = (1..=k).fold(rational(1, 1), |p, i| {
-            p * (a.clone() + rational(i as i64, 1)) / rational(i as i64, 1)
-        });
+        let expected = (1..=k).fold(rational(1, 1), |p, i| p * (a.clone() + rational(i as i64, 1)) / rational(i as i64, 1));
         assert_eq!(jacobi(k, &a, &b).evaluate(&rational(1, 1)), expected);
     }
 }
@@ -975,16 +936,11 @@ fn test_jacobi_known_values() {
 /// with the standard constants of the three-term recurrence.
 fn test_q_polynomial_dimensions() {
     // Projective plane over H (rank 3, degree 4): dimensions 1, 14, 90.
-    let dims: Vec<BigRational> = (0..3)
-        .map(|k| q_polynomial(k, 0, 3, 4).evaluate(&rational(1, 1)))
-        .collect();
+    let dims: Vec<BigRational> = (0..3).map(|k| q_polynomial(k, 0, 3, 4).evaluate(&rational(1, 1))).collect();
     assert_eq!(dims, vec![rational(1, 1), rational(14, 1), rational(90, 1)]);
     // The sphere S^2 (rank 2, degree 2): dimensions 2k + 1.
     for k in 0..6 {
-        assert_eq!(
-            q_polynomial(k, 0, 2, 2).evaluate(&rational(1, 1)),
-            rational(2 * k as i64 + 1, 1)
-        );
+        assert_eq!(q_polynomial(k, 0, 2, 2).evaluate(&rational(1, 1)), rational(2 * k as i64 + 1, 1));
     }
     for (rho, d) in [(3i64, 1i64), (3, 2), (3, 4), (3, 8), (4, 2), (5, 4), (7, 1)] {
         let q1 = q_polynomial(1, 0, rho as u32, d as u32);
@@ -992,10 +948,7 @@ fn test_q_polynomial_dimensions() {
         let m1 = q1.evaluate(&rational(1, 1));
         assert_eq!(m1, rational((rho - 1) * (d * rho + 2), 2));
         let c1 = rational(2 * (rho - 2) * (d * rho + 2), d * rho + 4);
-        let c2 = rational(
-            2 * rho * (d + 2) * (d * rho + 2),
-            (d * rho + 4) * (d * rho + 6),
-        );
+        let c2 = rational(2 * rho * (d + 2) * (d * rho + 2), (d * rho + 4) * (d * rho + 6));
         let rhs = Polynomial::constant(m1) + q1.scale(&c1) + q2.scale(&c2);
         assert_eq!(q1.clone() * q1, rhs);
     }
@@ -1007,10 +960,7 @@ fn test_r_polynomial() {
     let r = r_polynomial(3, 1, 3, 8);
     let sum = (0..=3).fold(Polynomial::zero(), |s, k| s + q_polynomial(k, 1, 3, 8));
     assert_eq!(r, sum);
-    assert_eq!(
-        q_polynomial(0, 1, 5, 2),
-        Polynomial::constant(rational(5, 1))
-    );
+    assert_eq!(q_polynomial(0, 1, 5, 2), Polynomial::constant(rational(5, 1)));
 }
 
 // Simple Euclidean Jordan algebras with ALCO's bases.
@@ -1023,23 +973,13 @@ fn jordan_q(rank: usize, degree: usize) -> JordanAlgebra<BigRational> {
 
 /// A fixed element with small, varied rational coefficients.
 fn sample(n: usize, seed: i64) -> Vec<BigRational> {
-    (0..n)
-        .map(|k| rational(((k as i64 * 7 + seed) % 11) - 5, 1 + (k as i64 + seed) % 3))
-        .collect()
+    (0..n).map(|k| rational(((k as i64 * 7 + seed) % 11) - 5, 1 + (k as i64 + seed) % 3)).collect()
 }
 
 #[test]
 /// Dimensions, the identity, traces, and the parameters that are refused.
 fn test_jordan_basics() {
-    for (rank, degree, dim) in [
-        (2, 1, 3),
-        (2, 5, 7),
-        (3, 1, 6),
-        (3, 2, 9),
-        (3, 4, 15),
-        (3, 8, 27),
-        (4, 4, 28),
-    ] {
+    for (rank, degree, dim) in [(2, 1, 3), (2, 5, 7), (3, 1, 6), (3, 2, 9), (3, 4, 15), (3, 8, 27), (4, 4, 28)] {
         let j = jordan_q(rank, degree);
         assert_eq!(j.dimension(), dim);
         let x = sample(dim, 3);
@@ -1060,10 +1000,7 @@ fn test_jordan_identities() {
         let (x, y) = (sample(n, 1), sample(n, 5));
         let x2 = j.multiply(&x, &x);
         assert_eq!(j.multiply(&x, &y), j.multiply(&y, &x));
-        assert_eq!(
-            j.multiply(&j.multiply(&x2, &y), &x),
-            j.multiply(&x2, &j.multiply(&y, &x))
-        );
+        assert_eq!(j.multiply(&j.multiply(&x2, &y), &x), j.multiply(&x2, &j.multiply(&y, &x)));
         let det = j.determinant(&x);
         let expected: Vec<BigRational> = j.one().into_iter().map(|a| a * det.clone()).collect();
         assert_eq!(j.multiply(&x, &j.adjugate(&x)), expected);
@@ -1092,11 +1029,7 @@ fn test_jordan_peirce() {
             // Every basis vector is an eigenvector of multiplication by e.
             let image = j.multiply(&e, &j.basis_vector(i));
             let lambda = image[i].clone();
-            let expected: Vec<BigRational> = j
-                .basis_vector(i)
-                .into_iter()
-                .map(|a| a * lambda.clone())
-                .collect();
+            let expected: Vec<BigRational> = j.basis_vector(i).into_iter().map(|a| a * lambda.clone()).collect();
             assert_eq!(image, expected);
             if lambda == rational(1, 1) {
                 ones += 1
@@ -1114,16 +1047,10 @@ fn test_jordan_peirce() {
 #[test]
 /// A spin factor with a non-identity Gram matrix: e_1² = 2, so e_1 has determinant -2.
 fn test_spin_factor_gram() {
-    let gram = vec![
-        vec![rational(2, 1), rational(1, 1)],
-        vec![rational(1, 1), rational(3, 1)],
-    ];
+    let gram = vec![vec![rational(2, 1), rational(1, 1)], vec![rational(1, 1), rational(3, 1)]];
     let j = JordanAlgebra::spin_factor(gram);
     assert_eq!(j.dimension(), 3);
-    assert_eq!(
-        j.multiply(&j.basis_vector(1), &j.basis_vector(1)),
-        vec![rational(2, 1), rational(0, 1), rational(0, 1)]
-    );
+    assert_eq!(j.multiply(&j.basis_vector(1), &j.basis_vector(1)), vec![rational(2, 1), rational(0, 1), rational(0, 1)]);
     assert_eq!(j.determinant(&j.basis_vector(1)), rational(-2, 1));
 }
 
@@ -1142,18 +1069,10 @@ fn test_linalg() {
     let x = linalg::solve(&a, &[rational(3, 1), rational(5, 1), rational(5, 1)]).unwrap();
     assert_eq!(x, vec![rational(1, 1), rational(1, 1), rational(1, 1)]);
     let inv = linalg::inverse(&a).unwrap();
-    let id: Vec<Vec<BigRational>> = (0..3)
-        .map(|i| (0..3).map(|j| rational((i == j) as i64, 1)).collect())
-        .collect();
+    let id: Vec<Vec<BigRational>> = (0..3).map(|i| (0..3).map(|j| rational((i == j) as i64, 1)).collect()).collect();
     assert_eq!(linalg::multiply(&a, &inv), id);
-    let singular = vec![
-        vec![rational(1, 1), rational(2, 1)],
-        vec![rational(2, 1), rational(4, 1)],
-    ];
-    assert_eq!(
-        linalg::solve(&singular, &[rational(1, 1), rational(1, 1)]),
-        None
-    );
+    let singular = vec![vec![rational(1, 1), rational(2, 1)], vec![rational(2, 1), rational(4, 1)]];
+    assert_eq!(linalg::solve(&singular, &[rational(1, 1), rational(1, 1)]), None);
 }
 
 #[test]
@@ -1167,9 +1086,7 @@ fn test_design_27_points() {
     assert!(d.is_tight() && d.is_association_scheme());
     assert_eq!(d.subdegrees(), Some(vec![rational(26, 1)]));
     // With fewer points the bound is not attained and the strength is not defined.
-    let d = Design::new(3, 8, vec![rational(4, 13)])
-        .unwrap()
-        .with_cardinality(26);
+    let d = Design::new(3, 8, vec![rational(4, 13)]).unwrap().with_cardinality(26);
     assert_eq!(d.strength(), None);
     assert!(!d.is_regular_scheme());
 }
@@ -1200,10 +1117,7 @@ fn test_design_pentagon() {
     assert!(!d.has_positive_indicator_coefficients());
     assert_eq!(d.special_bound(), None);
     let d = d.with_cardinality(5);
-    assert_eq!(
-        d.annihilator().unwrap().evaluate(&Q5::one()),
-        Q5::from_integer(5)
-    );
+    assert_eq!(d.annihilator().unwrap().evaluate(&Q5::one()), Q5::from_integer(5));
     assert_eq!(d.strength(), None);
 }
 
@@ -1218,13 +1132,7 @@ fn check_scheme_identities<F: RealField + std::fmt::Debug>(d: &Design<F>) {
     let p = d.first_eigenmatrix().unwrap();
     let q = d.second_eigenmatrix().unwrap();
     let n = p.len();
-    let v_identity: Vec<Vec<F>> = (0..n)
-        .map(|i| {
-            (0..n)
-                .map(|j| if i == j { v.clone() } else { F::zero() })
-                .collect()
-        })
-        .collect();
+    let v_identity: Vec<Vec<F>> = (0..n).map(|i| (0..n).map(|j| if i == j { v.clone() } else { F::zero() }).collect()).collect();
     assert_eq!(linalg::multiply(&p, &q), v_identity);
     assert_eq!(linalg::multiply(&q, &p), v_identity);
     let b = d.reduced_adjacency_matrices().unwrap();
@@ -1247,9 +1155,7 @@ fn check_scheme_identities<F: RealField + std::fmt::Debug>(d: &Design<F>) {
         for j in 0..n {
             for l in 0..n {
                 assert!(krein[l][i][j].sign() != std::cmp::Ordering::Less);
-                let rhs = (0..n).fold(F::zero(), |s, k| {
-                    s + krein[k][i][j].clone() * q[k][l].clone()
-                });
+                let rhs = (0..n).fold(F::zero(), |s, k| s + krein[k][i][j].clone() * q[k][l].clone());
                 assert_eq!(q[i][l].clone() * q[j][l].clone(), rhs);
             }
         }
@@ -1260,27 +1166,13 @@ fn check_scheme_identities<F: RealField + std::fmt::Debug>(d: &Design<F>) {
 /// One angle, where ALCO fails: a SIC in CP² (9 points, angle 1/4) and the 27-point tight
 /// 2-design in OP² (angle 4/13). The scheme is the complete graph.
 fn test_scheme_one_angle() {
-    for (rank, degree, angle, v, m1) in [
-        (3, 2, rational(1, 4), 9, 8),
-        (3, 8, rational(4, 13), 27, 26),
-    ] {
-        let d = Design::new(rank, degree, vec![angle])
-            .unwrap()
-            .with_cardinality(v);
+    for (rank, degree, angle, v, m1) in [(3, 2, rational(1, 4), 9, 8), (3, 8, rational(4, 13), 27, 26)] {
+        let d = Design::new(rank, degree, vec![angle]).unwrap().with_cardinality(v);
         assert!(d.is_association_scheme());
-        assert_eq!(
-            d.multiplicities().unwrap(),
-            vec![rational(m1, 1), rational(1, 1)]
-        );
-        assert_eq!(
-            d.valencies().unwrap(),
-            vec![rational(v as i64 - 1, 1), rational(1, 1)]
-        );
+        assert_eq!(d.multiplicities().unwrap(), vec![rational(m1, 1), rational(1, 1)]);
+        assert_eq!(d.valencies().unwrap(), vec![rational(v as i64 - 1, 1), rational(1, 1)]);
         // The complete graph K_v has eigenvalues v - 1 (once) and -1.
-        assert_eq!(
-            d.first_eigenmatrix().unwrap()[0],
-            vec![rational(-1, 1), rational(v as i64 - 1, 1)]
-        );
+        assert_eq!(d.first_eigenmatrix().unwrap()[0], vec![rational(-1, 1), rational(v as i64 - 1, 1)]);
         check_scheme_identities(&d);
     }
 }
@@ -1289,41 +1181,18 @@ fn test_scheme_one_angle() {
 /// Irrational angles, where ALCO fails: 29 points in HP² with angles (13 ± √29)/42 form a
 /// conference graph, whose nontrivial eigenvalues are (-1 ± √29)/2, each with multiplicity 14.
 fn test_scheme_irrational_angles() {
-    let d = Design::new(
-        3,
-        4,
-        vec![Q29d::from_ints(13, 1, 42), Q29d::from_ints(13, -1, 42)],
-    )
-    .unwrap()
-    .with_cardinality(29);
+    let d = Design::new(3, 4, vec![Q29d::from_ints(13, 1, 42), Q29d::from_ints(13, -1, 42)]).unwrap().with_cardinality(29);
     assert!(d.is_association_scheme());
-    assert_eq!(
-        d.multiplicities().unwrap(),
-        vec![Q29d::from_integer(14), Q29d::from_integer(14), Q29d::one()]
-    );
-    assert_eq!(
-        d.valencies().unwrap(),
-        vec![Q29d::from_integer(14), Q29d::from_integer(14), Q29d::one()]
-    );
+    assert_eq!(d.multiplicities().unwrap(), vec![Q29d::from_integer(14), Q29d::from_integer(14), Q29d::one()]);
+    assert_eq!(d.valencies().unwrap(), vec![Q29d::from_integer(14), Q29d::from_integer(14), Q29d::one()]);
     let p = d.first_eigenmatrix().unwrap();
     let mut eigenvalues = vec![p[0][0].clone(), p[0][1].clone()];
     eigenvalues.sort();
-    assert_eq!(
-        eigenvalues,
-        vec![Q29d::from_ints(-1, -1, 2), Q29d::from_ints(-1, 1, 2)]
-    );
+    assert_eq!(eigenvalues, vec![Q29d::from_ints(-1, -1, 2), Q29d::from_ints(-1, 1, 2)]);
     check_scheme_identities(&d);
     // The regular icosahedron as six lines of the complex projective line, from the ALCO manual.
-    let d = Design::new(
-        2,
-        2,
-        vec![rational(0, 1)]
-            .into_iter()
-            .map(Q5::from_rational)
-            .chain([Q5::from_ints(5, -1, 10), Q5::from_ints(5, 1, 10)])
-            .collect(),
-    )
-    .unwrap();
+    let d = Design::new(2, 2, vec![rational(0, 1)].into_iter().map(Q5::from_rational)
+        .chain([Q5::from_ints(5, -1, 10), Q5::from_ints(5, 1, 10)]).collect()).unwrap();
     let v = d.special_bound().unwrap().to_rational().unwrap();
     let d = d.with_cardinality(v.to_integer().try_into().unwrap());
     assert!(d.is_association_scheme());
@@ -1335,11 +1204,7 @@ fn test_scheme_irrational_angles() {
 /// 819-point design in OP² and the 240 roots of E8 on the sphere S^7.
 fn test_scheme_identities_rational() {
     let a = |x: &[(i64, i64)]| x.iter().map(|&(n, d)| rational(n, d)).collect::<Vec<_>>();
-    for (rank, degree, angles) in [
-        (3, 8, a(&[(0, 1), (1, 4), (1, 2)])),
-        (2, 7, a(&[(0, 1), (1, 4), (1, 2), (3, 4)])),
-        (4, 4, a(&[(1, 9), (1, 3)])),
-    ] {
+    for (rank, degree, angles) in [(3, 8, a(&[(0, 1), (1, 4), (1, 2)])), (2, 7, a(&[(0, 1), (1, 4), (1, 2), (3, 4)])), (4, 4, a(&[(1, 9), (1, 3)]))] {
         let d = Design::new(rank, degree, angles).unwrap();
         let v = d.special_bound().unwrap().to_integer().try_into().unwrap();
         let d = d.with_cardinality(v);

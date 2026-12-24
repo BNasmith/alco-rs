@@ -23,9 +23,7 @@ impl<F: Field> Polynomial<F> {
     }
 
     pub fn zero() -> Self {
-        Polynomial {
-            coefficients: Vec::new(),
-        }
+        Polynomial { coefficients: Vec::new() }
     }
 
     /// The constant polynomial c.
@@ -77,12 +75,7 @@ impl<F: Field> Polynomial<F> {
 
     /// Every coefficient multiplied by c.
     pub fn scale(&self, c: &F) -> Self {
-        Self::new(
-            self.coefficients
-                .iter()
-                .map(|a| a.clone() * c.clone())
-                .collect(),
-        )
+        Self::new(self.coefficients.iter().map(|a| a.clone() * c.clone()).collect())
     }
 }
 
@@ -90,11 +83,7 @@ impl<F: Field> Add for Polynomial<F> {
     type Output = Self;
     fn add(self, other: Self) -> Self {
         let n = self.coefficients.len().max(other.coefficients.len());
-        Self::new(
-            (0..n)
-                .map(|k| self.coefficient(k) + other.coefficient(k))
-                .collect(),
-        )
+        Self::new((0..n).map(|k| self.coefficient(k) + other.coefficient(k)).collect())
     }
 }
 
