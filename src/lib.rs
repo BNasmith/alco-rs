@@ -8,6 +8,7 @@ pub mod design;
 pub mod field;
 pub mod golay;
 pub mod golden;
+pub mod hermitian;
 pub mod icosian;
 pub mod jacobi;
 pub mod jordan;

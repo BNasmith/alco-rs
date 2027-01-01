@@ -5,6 +5,7 @@ Version numbers follow [Semantic Versioning](https://semver.org/).
 ## Unreleased
 
 ### Added
+- `hermitian`: Hermitian matrices Herm(n, R) over orders given by structure constants, with six built-in orders (Z, Z[i], Z[ω], Hurwitz, icosian, octavian): coordinates, matrix and Jordan products, the quadratic map P(a)x, the integral trace form and its twist T(P(a)x, y), rank-one matrices v†v and a rank test, Hermitian forms, and generic characteristic coefficients and determinants by Newton's identities. Over the octavians (n ≤ 3) it agrees with `albert`.
 - `design`: association-scheme data for designs with t ≥ 2s - 2: intersection numbers, reduced adjacency matrices, first and second eigenmatrices, multiplicities, valencies and Krein numbers, as in ALCO, and also for a single angle and for irrational angles.
 - `design`: designs in spheres and projective spaces given by an angle set (rational or quadratic irrational) and a cardinality: normalized annihilator and indicator coefficients, the special bound, strength, tightness, the scheme categories, subdegrees and connection coefficients, as in ALCO. Unlike ALCO, a cardinality can be given when there is no special bound.
 - `linalg`: exact solution of square linear systems, inverses and matrix products over any field.
